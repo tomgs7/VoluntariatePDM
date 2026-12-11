@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Voluntaria-te</string>
+    <string name="voltar">Voltar</string>
+    <string name="notificacoes">Notificações</string>
+    <string name="nav_inicio">Início</string>
+    <string name="nav_inscricoes">Inscrições</string>
+    <string name="nav_perfil">Perfil</string>
+    <string name="nav_painel">Painel</string>
+    <string name="nav_publicar">Publicar</string>
+</resources>

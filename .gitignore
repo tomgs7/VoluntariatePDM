@@ -1,0 +1,31 @@
+# Gradle / build
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
+
+# Configuração local de cada PC (caminho do SDK) — nunca partilhar
+local.properties
+
+# Android Studio: cada um tem a sua configuração
+.idea/
+*.iml
+
+# Ficheiros gerados / sensíveis
+*.apk
+*.aab
+*.jks
+*.keystore
+*.hprof
+*.log
+
+# Ferramentas locais (Claude Code)
+.claude/
+CLAUDE.local.md
+
+# Sistema
+.DS_Store
+Thumbs.db

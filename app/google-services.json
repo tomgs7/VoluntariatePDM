@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "966162690485",
+    "project_id": "voluntaria-te",
+    "storage_bucket": "voluntaria-te.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:966162690485:android:0f9b9c14a99fb81c4729fc",
+        "android_client_info": {
+          "package_name": "pt.ubi.voluntariate"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAO-BUMWaSRnbfSuFCM3udVZB36c9ytFts"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

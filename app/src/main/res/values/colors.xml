@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paleta tirada do protótipo Voluntaria-te -->
+<resources>
+    <color name="laranja">#E9570A</color>
+    <color name="laranja_escuro">#C2470A</color>
+    <color name="laranja_claro">#FEF0E5</color>
+    <color name="tinta">#1C1D22</color>
+    <color name="cinza_texto">#6B6C72</color>
+    <color name="superficie">#F4F4F4</color>
+    <color name="linha">#E7E7E7</color>
+    <color name="branco">#FFFFFF</color>
+    <color name="verde">#2E7D32</color>
+    <color name="vermelho">#C62828</color>
+</resources>

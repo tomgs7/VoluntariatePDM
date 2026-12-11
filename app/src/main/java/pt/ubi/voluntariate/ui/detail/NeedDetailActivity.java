@@ -1,0 +1,155 @@
+package pt.ubi.voluntariate.ui.detail;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.View;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.lifecycle.ViewModelProvider;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.Snackbar;
+
+import pt.ubi.voluntariate.R;
+import pt.ubi.voluntariate.databinding.ActivityNeedDetailBinding;
+import pt.ubi.voluntariate.model.Need;
+import pt.ubi.voluntariate.model.User;
+import pt.ubi.voluntariate.util.Formatos;
+import pt.ubi.voluntariate.util.Janela;
+
+/**
+ * Detalhe e inscrição. O mesmo ecrã mostra os estados do protótipo:
+ * disponível, inscrito, esgotado, cancelada e sem ligação.
+ */
+public class NeedDetailActivity extends AppCompatActivity {
+
+    private static final String EXTRA_ID = "needId";
+
+    private ActivityNeedDetailBinding b;
+    private NeedDetailViewModel vm;
+
+    public static Intent intent(Context c, String needId) {
+        return new Intent(c, NeedDetailActivity.class).putExtra(EXTRA_ID, needId);
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        b = ActivityNeedDetailBinding.inflate(getLayoutInflater());
+        setContentView(b.getRoot());
+        Janela.ajustarAsBarras(b.getRoot());
+
+        b.tvLocal.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_place, 0, 0, 0);
+        b.btnVoltar.setOnClickListener(v -> finish());
+
+        vm = new ViewModelProvider(this).get(NeedDetailViewModel.class);
+        vm.iniciar(getIntent().getStringExtra(EXTRA_ID));
+
+        vm.getNeed().observe(this, n -> mostrar());
+        vm.getUser().observe(this, u -> mostrar());
+        vm.getOffline().observe(this, o -> mostrar());
+        vm.getAProcessar().observe(this, p -> mostrar());
+        vm.getMensagem().observe(this, ev -> {
+            String m = ev.getSeNaoTratado();
+            if (m != null) Snackbar.make(b.getRoot(), m, Snackbar.LENGTH_LONG).show();
+        });
+    }
+
+    private void mostrar() {
+        Need n = vm.getNeed().getValue();
+        if (n == null) return;
+        User u = vm.getUser().getValue();
+        boolean offline = Boolean.TRUE.equals(vm.getOffline().getValue());
+        boolean aProcessar = Boolean.TRUE.equals(vm.getAProcessar().getValue());
+        boolean inscrito = n.isInscrito(vm.getUid());
+
+        // Cabeçalho
+        String quando = Formatos.diaCurto(n.inicio);
+        b.tvQuando.setText(quando.isEmpty() ? "" : quando.substring(0, 1).toUpperCase() + quando.substring(1));
+        b.tvHoraInicio.setText(Formatos.hora(n.inicio));
+        b.tvHoraFim.setText("– " + Formatos.hora(n.fim));
+        b.tvData.setText(Formatos.dataLonga(n.inicio));
+        b.tvTitulo.setText(n.titulo);
+        b.tvInstituicao.setText(n.instituicaoNome);
+        b.tvInstAvatar.setText(Formatos.iniciais(n.instituicaoNome));
+        b.tvLocal.setText(n.local);
+        b.tvDescricao.setText(n.descricao);
+
+        int ocupadas = n.inscritos;
+        b.tvVagas.setText(n.isEsgotada()
+                ? "As " + n.vagas + " vagas estão preenchidas"
+                : (n.vagasLivres() == 1 ? "Falta 1 pessoa" : "Faltam " + n.vagasLivres() + " pessoas")
+                + " · " + ocupadas + " de " + n.vagas);
+
+        // Etiqueta de estado
+        if (n.isCancelada()) etiqueta("Cancelada", R.drawable.bg_badge_escuro, R.color.branco);
+        else if (inscrito) etiqueta("Inscrito", R.drawable.bg_badge_escuro, R.color.branco);
+        else if (n.isEsgotada()) etiqueta("Esgotado", R.drawable.bg_badge_escuro, R.color.branco);
+        else if (n.urgente) etiqueta("Urgente", R.drawable.bg_badge, R.color.laranja);
+        else b.tvEstado.setVisibility(View.GONE);
+
+        // Ação cancelada
+        b.tvCancelada.setVisibility(n.isCancelada() ? View.VISIBLE : View.GONE);
+        if (n.isCancelada()) {
+            String motivo = n.motivoCancelamento == null || n.motivoCancelamento.isEmpty()
+                    ? "" : "\n\nMensagem da instituição: " + n.motivoCancelamento;
+            b.tvCancelada.setText("Esta ação foi cancelada. Não precisas de fazer nada." + motivo);
+            b.tvVagas.setVisibility(View.GONE);
+        } else {
+            b.tvVagas.setVisibility(View.VISIBLE);
+        }
+
+        // Botão principal
+        b.tvNotaBotao.setVisibility(View.GONE);
+        boolean souInstituicao = u != null && u.isInstituicao();
+
+        if (souInstituicao || n.isCancelada() || n.jaTerminou()) {
+            b.btnAcao.setVisibility(View.GONE);
+            return;
+        }
+        b.btnAcao.setVisibility(View.VISIBLE);
+
+        if (inscrito) {
+            b.btnAcao.setText("Cancelar inscrição");
+            b.btnAcao.setEnabled(!aProcessar && !offline && !n.jaComecou());
+            b.btnAcao.setOnClickListener(v -> confirmarCancelamento());
+            nota(n.jaComecou() ? "A ação já começou." : "Se não puderes ir, cancela para libertar a vaga.");
+        } else if (n.isEsgotada() || !Need.ESTADO_ABERTA.equals(n.estado)) {
+            b.btnAcao.setText(n.isEsgotada() ? "Sem vagas" : "Inscrições fechadas");
+            b.btnAcao.setEnabled(false);
+            nota("Às vezes alguém desiste. Se abrir vaga, ela aparece aqui.");
+        } else if (n.jaComecou()) {
+            b.btnAcao.setText("A ação já começou");
+            b.btnAcao.setEnabled(false);
+        } else {
+            b.btnAcao.setText(aProcessar ? "A inscrever…" : "Inscrever-me");
+            b.btnAcao.setEnabled(!aProcessar && !offline && u != null);
+            b.btnAcao.setOnClickListener(v -> vm.inscrever());
+        }
+
+        if (offline) nota("Para te inscreveres precisas de rede. As vagas podem já ter mudado.");
+    }
+
+    private void confirmarCancelamento() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Cancelar inscrição?")
+                .setMessage("A vaga fica livre para outra pessoa.")
+                .setNegativeButton("Manter", null)
+                .setPositiveButton("Cancelar inscrição", (d, w) -> vm.cancelarInscricao())
+                .show();
+    }
+
+    private void etiqueta(String texto, int fundo, int cor) {
+        b.tvEstado.setVisibility(View.VISIBLE);
+        b.tvEstado.setText(texto);
+        b.tvEstado.setBackgroundResource(fundo);
+        b.tvEstado.setTextColor(ContextCompat.getColor(this, cor));
+    }
+
+    private void nota(String texto) {
+        b.tvNotaBotao.setVisibility(View.VISIBLE);
+        b.tvNotaBotao.setText(texto);
+    }
+}

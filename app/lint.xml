@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Falso positivo: o Android Studio escreve caracteres acentuados do caminho do SDK
+         como \u00E1 (ex.: C:\Users\Tomás), que é válido, mas o lint trata-o como erro.
+         O local.properties é de cada PC e não vai para o repositório. -->
+    <issue id="PropertyEscape">
+        <ignore path="**/local.properties" />
+    </issue>
+</lint>

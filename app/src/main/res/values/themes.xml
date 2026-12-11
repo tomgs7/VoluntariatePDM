@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.Voluntariate" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/laranja</item>
+        <item name="colorOnPrimary">@color/branco</item>
+        <item name="colorPrimaryContainer">@color/laranja_claro</item>
+        <item name="colorOnPrimaryContainer">@color/laranja</item>
+        <item name="colorSecondary">@color/tinta</item>
+        <item name="colorOnSecondary">@color/branco</item>
+        <item name="colorSecondaryContainer">@color/laranja_claro</item>
+        <item name="colorOnSecondaryContainer">@color/laranja</item>
+        <item name="colorSurface">@color/branco</item>
+        <item name="colorOnSurface">@color/tinta</item>
+        <item name="colorSurfaceVariant">@color/superficie</item>
+        <item name="colorOnSurfaceVariant">@color/cinza_texto</item>
+        <item name="colorOutline">@color/linha</item>
+        <item name="colorError">@color/vermelho</item>
+        <item name="android:colorBackground">@color/branco</item>
+        <item name="android:statusBarColor">@color/branco</item>
+        <item name="android:navigationBarColor">@color/branco</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="materialButtonStyle">@style/Widget.Voluntariate.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.Voluntariate.Button.Outlined</item>
+        <item name="chipStyle">@style/Widget.Voluntariate.Chip</item>
+        <item name="textInputStyle">@style/Widget.Voluntariate.TextInput</item>
+    </style>
+
+    <!-- Botão laranja com cantos arredondados, como "Começar" / "Inscrever-me" -->
+    <style name="Widget.Voluntariate.Button" parent="Widget.Material3.Button">
+        <item name="cornerRadius">14dp</item>
+        <item name="android:minHeight">54dp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <style name="Widget.Voluntariate.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="cornerRadius">14dp</item>
+        <item name="android:minHeight">54dp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/tinta</item>
+        <item name="strokeColor">@color/linha</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <style name="Widget.Voluntariate.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:textColor">@color/tinta</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <style name="Widget.Voluntariate.Chip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">@color/chip_bg</item>
+        <item name="android:textColor">@color/chip_text</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="chipCornerRadius">20dp</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="chipMinHeight">38dp</item>
+    </style>
+
+    <style name="Widget.Voluntariate.TextInput" parent="Widget.Material3.TextInputLayout.FilledBox">
+        <item name="boxBackgroundColor">@color/superficie</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">0dp</item>
+        <item name="boxCornerRadiusTopStart">12dp</item>
+        <item name="boxCornerRadiusTopEnd">12dp</item>
+        <item name="boxCornerRadiusBottomStart">12dp</item>
+        <item name="boxCornerRadiusBottomEnd">12dp</item>
+    </style>
+
+    <!-- Textos -->
+    <style name="Texto.Titulo" parent="">
+        <item name="android:textSize">26sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/tinta</item>
+    </style>
+
+    <style name="Texto.Seccao" parent="">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/cinza_texto</item>
+        <item name="android:layout_marginTop">20dp</item>
+        <item name="android:layout_marginBottom">6dp</item>
+    </style>
+
+    <style name="Texto.Corpo" parent="">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/tinta</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+    </style>
+
+    <style name="Texto.Secundario" parent="">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/cinza_texto</item>
+    </style>
+
+    <style name="Texto.Badge" parent="">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:paddingBottom">3dp</item>
+    </style>
+
+    <style name="Texto.Avatar" parent="">
+        <item name="android:background">@drawable/bg_avatar</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/branco</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

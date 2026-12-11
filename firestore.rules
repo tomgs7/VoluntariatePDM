@@ -1,0 +1,77 @@
+rules_version = '2';
+
+// Regras de segurança do Firestore para a Voluntaria-te.
+// Copiar para: consola do Firebase > Firestore Database > Regras > Publicar.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function souEu(uid) {
+      return autenticado() && request.auth.uid == uid;
+    }
+
+    function soMudou(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+
+    function donoDaNecessidade(needId) {
+      return get(/databases/$(database)/documents/needs/$(needId)).data.instituicaoId == request.auth.uid;
+    }
+
+    // ---------------- users ----------------
+    match /users/{uid} {
+      allow read: if autenticado();
+      allow create: if souEu(uid);
+      // O próprio pode editar o perfil, mas não pode mexer nas suas horas.
+      // As horas só mudam quando uma instituição confirma a presença.
+      allow update: if (souEu(uid)
+                        && !request.resource.data.diff(resource.data).affectedKeys()
+                              .hasAny(['horasConfirmadas', 'participacoes']))
+                    || (autenticado() && !souEu(uid) && soMudou(['horasConfirmadas', 'participacoes']));
+      allow delete: if false;
+    }
+
+    // ---------------- needs ----------------
+    match /needs/{needId} {
+      allow read: if autenticado();
+
+      // Só instituições publicam, e em nome próprio.
+      allow create: if autenticado()
+                    && request.resource.data.instituicaoId == request.auth.uid
+                    && request.resource.data.inscritos == 0
+                    && request.resource.data.vagas > 0;
+
+      // A instituição dona edita tudo; os voluntários só mexem nos contadores
+      // de inscrição, e nunca acima do número de vagas.
+      allow update: if (autenticado() && resource.data.instituicaoId == request.auth.uid)
+                    || (autenticado()
+                        && soMudou(['inscritos', 'inscritosUids'])
+                        && request.resource.data.inscritos >= 0
+                        && request.resource.data.inscritos <= resource.data.vagas);
+
+      allow delete: if autenticado() && resource.data.instituicaoId == request.auth.uid;
+
+      // ---------------- signups ----------------
+      match /signups/{uid} {
+        allow read: if autenticado();
+        allow create: if souEu(uid);
+        // Depois de a instituição marcar a presença, a inscrição já não pode ser cancelada.
+        allow delete: if souEu(uid) && resource.data.presenca == 'pendente';
+        // Só a instituição dona confirma presenças.
+        allow update: if autenticado() && donoDaNecessidade(needId);
+      }
+    }
+
+    // ---------------- notifications ----------------
+    match /notifications/{id} {
+      allow read: if autenticado() && resource.data.paraUid == request.auth.uid;
+      allow create: if autenticado();
+      allow update: if autenticado() && resource.data.paraUid == request.auth.uid && soMudou(['lida']);
+      allow delete: if false;
+    }
+  }
+}

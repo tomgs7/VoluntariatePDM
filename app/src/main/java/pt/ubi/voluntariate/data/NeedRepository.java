@@ -1,0 +1,264 @@
+package pt.ubi.voluntariate.data;
+
+import com.google.firebase.Timestamp;
+import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.MetadataChanges;
+import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.Transaction;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import pt.ubi.voluntariate.model.Need;
+import pt.ubi.voluntariate.model.Signup;
+import pt.ubi.voluntariate.model.User;
+import pt.ubi.voluntariate.util.Formatos;
+
+/**
+ * Única classe que fala com a coleção "needs" e as subcoleções "signups".
+ *
+ * Nota sobre índices: todas as queries usam no máximo UM campo em filtros/ordenação,
+ * por isso não é preciso criar índices compostos na consola do Firebase.
+ * A ordenação final é feita na app.
+ */
+public class NeedRepository {
+
+    private final FirebaseFirestore db = FirebaseFirestore.getInstance();
+    private final NotificationRepository notifications = new NotificationRepository();
+
+    private CollectionReference needs() {
+        return db.collection("needs");
+    }
+
+    private CollectionReference signups(String needId) {
+        return needs().document(needId).collection("signups");
+    }
+
+    // ---------------------------------------------------------------------
+    // Leituras em tempo real
+    // ---------------------------------------------------------------------
+
+    /** Necessidades que ainda não terminaram (ecrã Início do voluntário). */
+    public ListenerRegistration listenUpcoming(DataListener<List<Need>> l) {
+        Query q = needs().whereGreaterThan("fim", Timestamp.now());
+        return listenList(q, l);
+    }
+
+    /** Necessidades em que o voluntário está inscrito (ecrã Inscrições). */
+    public ListenerRegistration listenMySignups(String uid, DataListener<List<Need>> l) {
+        Query q = needs().whereArrayContains("inscritosUids", uid);
+        return listenList(q, l);
+    }
+
+    /** Necessidades publicadas por uma instituição (Painel). */
+    public ListenerRegistration listenByInstitution(String instituicaoId, DataListener<List<Need>> l) {
+        Query q = needs().whereEqualTo("instituicaoId", instituicaoId);
+        return listenList(q, l);
+    }
+
+    public ListenerRegistration listenNeed(String needId, DataListener<Need> l) {
+        return needs().document(needId).addSnapshotListener(MetadataChanges.INCLUDE, (doc, e) -> {
+            if (e != null) {
+                l.onError(Erros.traduzir(e));
+                return;
+            }
+            if (doc != null && doc.exists()) {
+                l.onData(doc.toObject(Need.class), doc.getMetadata().isFromCache());
+            }
+        });
+    }
+
+    public ListenerRegistration listenSignups(String needId, DataListener<List<Signup>> l) {
+        return signups(needId).orderBy("inscritoEm").addSnapshotListener((snap, e) -> {
+            if (e != null) {
+                l.onError(Erros.traduzir(e));
+                return;
+            }
+            if (snap != null) {
+                l.onData(snap.toObjects(Signup.class), snap.getMetadata().isFromCache());
+            }
+        });
+    }
+
+    private ListenerRegistration listenList(Query q, DataListener<List<Need>> l) {
+        // INCLUDE: sem isto, se a 1.ª resposta vier da cache e o servidor confirmar os mesmos
+        // dados, não chega novo evento e o aviso "Sem ligação" ficava sempre visível.
+        return q.addSnapshotListener(MetadataChanges.INCLUDE, (snap, e) -> {
+            if (e != null) {
+                l.onError(Erros.traduzir(e));
+                return;
+            }
+            if (snap == null) return;
+            List<Need> lista = new ArrayList<>(snap.toObjects(Need.class));
+            // Ordena pela data de início (a mais próxima primeiro)
+            Collections.sort(lista, (a, b) -> {
+                if (a.inicio == null || b.inicio == null) return 0;
+                return a.inicio.compareTo(b.inicio);
+            });
+            l.onData(lista, snap.getMetadata().isFromCache());
+        });
+    }
+
+    // ---------------------------------------------------------------------
+    // Instituição
+    // ---------------------------------------------------------------------
+
+    /** Publica uma necessidade e avisa os voluntários interessados nessa causa. */
+    public void publish(Need need, Callback<String> cb) {
+        need.criadaEm = Timestamp.now();
+        need.inscritos = 0;
+        need.inscritosUids = new ArrayList<>();
+        need.estado = Need.ESTADO_ABERTA;
+
+        needs().add(need)
+                .addOnSuccessListener(ref -> {
+                    need.id = ref.getId();
+                    notifications.notifyInterestedVolunteers(need);
+                    cb.onSuccess(ref.getId());
+                })
+                .addOnFailureListener(e -> cb.onError(Erros.traduzir(e)));
+    }
+
+    /** Cancela a necessidade e avisa todos os inscritos. */
+    public void cancelNeed(Need need, String motivo, Callback<Void> cb) {
+        needs().document(need.id)
+                .update("estado", Need.ESTADO_CANCELADA, "motivoCancelamento", motivo)
+                .addOnSuccessListener(v -> {
+                    notifications.notifyUsers(need.inscritosUids, "Ação cancelada",
+                            need.titulo + " foi cancelada. " + motivo, need.id);
+                    cb.onSuccess(null);
+                })
+                .addOnFailureListener(e -> cb.onError(Erros.traduzir(e)));
+    }
+
+    /** Fecha (ou reabre) as inscrições. */
+    public void setEstado(String needId, String estado, Callback<Void> cb) {
+        needs().document(needId).update("estado", estado)
+                .addOnSuccessListener(v -> cb.onSuccess(null))
+                .addOnFailureListener(e -> cb.onError(Erros.traduzir(e)));
+    }
+
+    /**
+     * Marca se o voluntário veio ou faltou. Se veio, as horas da ação são somadas
+     * ao perfil dele. Usa uma TRANSAÇÃO: só escreve se a presença ainda estiver pendente,
+     * para um duplo toque em "Veio" não somar as horas duas vezes.
+     */
+    public void confirmPresence(Need need, Signup signup, boolean veio, Callback<Void> cb) {
+        double horas = veio ? need.duracaoHoras() : 0;
+        DocumentReference signupRef = signups(need.id).document(signup.uid);
+        DocumentReference userRef = db.collection("users").document(signup.uid);
+
+        db.runTransaction((Transaction.Function<Void>) tx -> {
+                    Signup atual = tx.get(signupRef).toObject(Signup.class);
+                    if (atual == null) throw new RegraException("Esta inscrição já não existe.");
+                    if (!Signup.PRESENCA_PENDENTE.equals(atual.presenca)) {
+                        throw new RegraException("A presença já foi marcada.");
+                    }
+
+                    tx.update(signupRef,
+                            "presenca", veio ? Signup.PRESENCA_CONFIRMADA : Signup.PRESENCA_FALTOU,
+                            "horas", horas);
+                    if (veio) {
+                        tx.update(userRef,
+                                "horasConfirmadas", FieldValue.increment(horas),
+                                "participacoes", FieldValue.increment(1));
+                    }
+                    return null;
+                })
+                .addOnSuccessListener(v -> {
+                    if (veio) {
+                        notifications.notifyUser(signup.uid, "Horas confirmadas",
+                                need.instituicaoNome + " confirmou " + Formatos.horas(horas)
+                                        + " de " + need.titulo + ".", need.id);
+                    }
+                    cb.onSuccess(null);
+                })
+                .addOnFailureListener(e -> cb.onError(Erros.traduzir(e)));
+    }
+
+    // ---------------------------------------------------------------------
+    // Voluntário
+    // ---------------------------------------------------------------------
+
+    /**
+     * Inscrição com um toque.
+     *
+     * Usa uma TRANSAÇÃO: lê o nº de inscritos e só escreve se ainda houver vaga.
+     * Se dois voluntários tocarem em "Inscrever-me" ao mesmo tempo para a última vaga,
+     * o Firestore repete a transação de um deles, que já vê a vaga ocupada e falha.
+     */
+    public void signUp(String needId, User voluntario, Callback<Void> cb) {
+        DocumentReference needRef = needs().document(needId);
+        DocumentReference signupRef = signups(needId).document(voluntario.id);
+
+        db.runTransaction((Transaction.Function<Need>) tx -> {
+                    DocumentSnapshot snap = tx.get(needRef);
+                    Need n = snap.toObject(Need.class);
+                    if (n == null) throw new RegraException("Esta ação já não existe.");
+                    if (!Need.ESTADO_ABERTA.equals(n.estado)) {
+                        throw new RegraException("As inscrições estão fechadas.");
+                    }
+                    if (n.jaComecou()) throw new RegraException("Esta ação já começou.");
+                    if (n.isInscrito(voluntario.id)) throw new RegraException("Já estás inscrito.");
+                    if (n.inscritos >= n.vagas) throw new RegraException("Já não há vagas.");
+
+                    Signup s = new Signup();
+                    s.nome = voluntario.nome;
+                    s.inscritoEm = Timestamp.now();
+
+                    tx.update(needRef,
+                            "inscritos", FieldValue.increment(1),
+                            "inscritosUids", FieldValue.arrayUnion(voluntario.id));
+                    tx.set(signupRef, s);
+                    return n;
+                })
+                .addOnSuccessListener(n -> {
+                    int faltam = n.vagas - n.inscritos - 1;
+                    notifications.notifyUser(n.instituicaoId, "Nova inscrição",
+                            voluntario.nome + " inscreveu-se em " + n.titulo + ". "
+                                    + Formatos.faltam(faltam) + ".", n.id);
+                    cb.onSuccess(null);
+                })
+                .addOnFailureListener(e -> cb.onError(Erros.traduzir(e)));
+    }
+
+    /**
+     * Cancela a inscrição e liberta a vaga (também numa transação).
+     * Depois de a instituição marcar a presença já não é possível cancelar
+     * (as regras do Firestore também o impedem).
+     */
+    public void cancelSignup(String needId, User voluntario, Callback<Void> cb) {
+        DocumentReference needRef = needs().document(needId);
+        DocumentReference signupRef = signups(needId).document(voluntario.id);
+
+        db.runTransaction((Transaction.Function<Need>) tx -> {
+                    Need n = tx.get(needRef).toObject(Need.class);
+                    DocumentSnapshot signupSnap = tx.get(signupRef);
+                    if (n == null) throw new RegraException("Esta ação já não existe.");
+                    if (!n.isInscrito(voluntario.id)) throw new RegraException("Não estás inscrito.");
+                    Signup s = signupSnap.toObject(Signup.class);
+                    if (s != null && !Signup.PRESENCA_PENDENTE.equals(s.presenca)) {
+                        throw new RegraException("A tua presença já foi marcada.");
+                    }
+
+                    tx.update(needRef,
+                            "inscritos", FieldValue.increment(-1),
+                            "inscritosUids", FieldValue.arrayRemove(voluntario.id));
+                    if (signupSnap.exists()) tx.delete(signupRef);
+                    return n;
+                })
+                .addOnSuccessListener(n -> {
+                    notifications.notifyUser(n.instituicaoId, "Desistência",
+                            voluntario.nome + " cancelou em " + n.titulo
+                                    + ". A vaga voltou a estar aberta.", n.id);
+                    cb.onSuccess(null);
+                })
+                .addOnFailureListener(e -> cb.onError(Erros.traduzir(e)));
+    }
+}
