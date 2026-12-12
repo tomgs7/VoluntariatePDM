@@ -68,11 +68,20 @@ public class MySignupsFragment extends Fragment {
 
         vm.getProximas().observe(getViewLifecycleOwner(), l -> atualizar());
         vm.getPassadas().observe(getViewLifecycleOwner(), l -> atualizar());
+        vm.getErro().observe(getViewLifecycleOwner(), m -> atualizar());
     }
 
     private void atualizar() {
         List<Need> prox = vm.getProximas().getValue();
         List<Need> pass = vm.getPassadas().getValue();
+        String erro = vm.getErro().getValue();
+        // Até à 1.ª resposta (ou a um erro) mostra-se o "a carregar"
+        b.progress.setVisibility(erro == null && (prox == null || pass == null) ? View.VISIBLE : View.GONE);
+        if (erro != null && (prox == null || pass == null)) {
+            b.tvVazio.setVisibility(View.VISIBLE);
+            b.tvVazio.setText(erro);
+            return;
+        }
         if (prox == null || pass == null) return;
 
         b.tabs.getTabAt(0).setText("Próximas · " + prox.size());

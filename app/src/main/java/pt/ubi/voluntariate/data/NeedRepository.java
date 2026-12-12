@@ -68,8 +68,12 @@ public class NeedRepository {
                 l.onError(Erros.traduzir(e));
                 return;
             }
-            if (doc != null && doc.exists()) {
+            if (doc == null) return;
+            if (doc.exists()) {
                 l.onData(doc.toObject(Need.class), doc.getMetadata().isFromCache());
+            } else if (!doc.getMetadata().isFromCache()) {
+                // Só o servidor pode dizer que não existe; a cache pode apenas não a ter ainda
+                l.onError("Esta ação já não existe.");
             }
         });
     }
@@ -167,7 +171,9 @@ public class NeedRepository {
                     if (veio) {
                         tx.update(userRef,
                                 "horasConfirmadas", FieldValue.increment(horas),
-                                "participacoes", FieldValue.increment(1));
+                                "participacoes", FieldValue.increment(1),
+                                // As regras usam isto para confirmar que as horas vêm desta inscrição
+                                "ultimaConfirmacao", need.id);
                     }
                     return null;
                 })

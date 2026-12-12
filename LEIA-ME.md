@@ -164,7 +164,7 @@ pt.ubi.voluntariate
 | Um registo que falhasse a meio deixava uma conta no Auth sem perfil | A conta é apagada (`FirebaseUser.delete()`) antes de mostrar o erro | Corrigido |
 | No build de release, o R8 podia mudar os nomes dos campos dos modelos que o Firestore lê | Regra `-keep` para `pt.ubi.voluntariate.model.**` em `keepRules/rules.keep` | Corrigido |
 | Falso positivo do lint no `local.properties` (`\u00E1`) | `app/lint.xml` ignora só esse caso | Corrigido |
-| O formulário Publicar perde a data e as horas ao rodar o ecrã | — | Limitação conhecida |
+| O formulário Publicar perde a data e as horas ao rodar o ecrã | Escolhas guardadas no `onSaveInstanceState` e seletores religados | Corrigido |
 
 ### Limitações conhecidas
 
@@ -172,12 +172,8 @@ pt.ubi.voluntariate
   porque a instituição precisa de procurar os voluntários interessados numa causa para os avisar.
   Isto inclui o email. É aceitável num projeto académico; numa app real, os dados privados iriam
   para uma subcoleção protegida.
-- **Publicar perde a data e as horas ao rodar o ecrã:** estes valores estão em campos do fragment
-  e não no `onSaveInstanceState` nem no ViewModel.
-- **As regras confiam na app em alguns pontos** (sem Cloud Functions, é difícil fazer melhor):
-  - qualquer utilizador autenticado pode somar horas ao perfil de outro;
-  - um voluntário pode mexer no `inscritosUids` de uma necessidade, dentro do limite de vagas;
-  - qualquer utilizador autenticado pode criar necessidades e notificações.
+- **Qualquer utilizador autenticado pode criar notificações** para outro (sem Cloud Functions,
+  é a app que as escreve).
 
 ## 6. Sugestão de divisão (3 pessoas)
 

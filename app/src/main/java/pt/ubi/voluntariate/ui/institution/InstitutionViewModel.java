@@ -92,7 +92,7 @@ public class InstitutionViewModel extends ViewModel {
             public void onSuccess(String id) {
                 aPublicar.setValue(false);
                 publicado.setValue(new Event<>(true));
-                mensagem.setValue(new Event<>("Publicado! Avisámos os voluntários interessados."));
+                mensagem.setValue(new Event<>("Publicado!"));
             }
 
             @Override

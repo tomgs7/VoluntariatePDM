@@ -25,14 +25,48 @@ service cloud.firestore {
     // ---------------- users ----------------
     match /users/{uid} {
       allow read: if autenticado();
-      allow create: if souEu(uid);
-      // O próprio pode editar o perfil, mas não pode mexer nas suas horas.
-      // As horas só mudam quando uma instituição confirma a presença.
+      // Conta nova: sem horas, sem selo de verificada e com um tipo válido.
+      allow create: if souEu(uid)
+                    && request.resource.data.tipo in ['voluntario', 'instituicao']
+                    && request.resource.data.verificada == false
+                    && request.resource.data.horasConfirmadas == 0
+                    && request.resource.data.participacoes == 0;
+      // O próprio edita o perfil, mas não mexe nas horas, no tipo nem no selo de verificada.
       allow update: if (souEu(uid)
                         && !request.resource.data.diff(resource.data).affectedKeys()
-                              .hasAny(['horasConfirmadas', 'participacoes']))
-                    || (autenticado() && !souEu(uid) && soMudou(['horasConfirmadas', 'participacoes']));
+                              .hasAny(['horasConfirmadas', 'participacoes', 'verificada', 'tipo', 'ultimaConfirmacao']))
+                    || horasConfirmadasPelaInstituicao(uid);
       allow delete: if false;
+    }
+
+    // As horas só sobem na mesma transação em que a instituição dona da necessidade
+    // passa a inscrição deste voluntário de 'pendente' para 'confirmada'
+    // (ultimaConfirmacao diz qual é a necessidade).
+    function horasConfirmadasPelaInstituicao(uid) {
+      let needId = request.resource.data.ultimaConfirmacao;
+      let signup = /databases/$(database)/documents/needs/$(needId)/signups/$(uid);
+      return autenticado() && !souEu(uid)
+          && soMudou(['horasConfirmadas', 'participacoes', 'ultimaConfirmacao'])
+          && donoDaNecessidade(needId)
+          && get(signup).data.presenca == 'pendente'
+          && getAfter(signup).data.presenca == 'confirmada'
+          && request.resource.data.horasConfirmadas == resource.data.horasConfirmadas + getAfter(signup).data.horas
+          && request.resource.data.participacoes == resource.data.participacoes + 1;
+    }
+
+    // O voluntário só se junta ou sai a si próprio da lista de inscritos, o contador
+    // acompanha a lista, e a inscrição (signup) é criada/apagada na mesma transação.
+    function soMexeuNaPropriaInscricao(needId) {
+      let antes = resource.data.inscritosUids.toSet();
+      let depois = request.resource.data.inscritosUids.toSet();
+      return depois.difference(antes).union(antes.difference(depois)) == [request.auth.uid].toSet()
+          && request.resource.data.inscritos == request.resource.data.inscritosUids.size()
+          && (request.auth.uid in depois)
+             == existsAfter(/databases/$(database)/documents/needs/$(needId)/signups/$(request.auth.uid));
+    }
+
+    function souInstituicao() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.tipo == 'instituicao';
     }
 
     // ---------------- needs ----------------
@@ -41,6 +75,7 @@ service cloud.firestore {
 
       // Só instituições publicam, e em nome próprio.
       allow create: if autenticado()
+                    && souInstituicao()
                     && request.resource.data.instituicaoId == request.auth.uid
                     && request.resource.data.inscritos == 0
                     && request.resource.data.vagas > 0;
@@ -50,7 +85,7 @@ service cloud.firestore {
       allow update: if (autenticado() && resource.data.instituicaoId == request.auth.uid)
                     || (autenticado()
                         && soMudou(['inscritos', 'inscritosUids'])
-                        && request.resource.data.inscritos >= 0
+                        && soMexeuNaPropriaInscricao(needId)
                         && request.resource.data.inscritos <= resource.data.vagas);
 
       allow delete: if autenticado() && resource.data.instituicaoId == request.auth.uid;
@@ -58,11 +93,20 @@ service cloud.firestore {
       // ---------------- signups ----------------
       match /signups/{uid} {
         allow read: if autenticado();
-        allow create: if souEu(uid);
+        // Só se cria com presença pendente, sem horas, e ocupando a vaga na mesma transação.
+        allow create: if souEu(uid)
+                      && request.resource.data.presenca == 'pendente'
+                      && request.resource.data.horas == 0
+                      && uid in getAfter(/databases/$(database)/documents/needs/$(needId)).data.inscritosUids;
         // Depois de a instituição marcar a presença, a inscrição já não pode ser cancelada.
-        allow delete: if souEu(uid) && resource.data.presenca == 'pendente';
-        // Só a instituição dona confirma presenças.
-        allow update: if autenticado() && donoDaNecessidade(needId);
+        allow delete: if souEu(uid) && resource.data.presenca == 'pendente'
+                      && !(uid in getAfter(/databases/$(database)/documents/needs/$(needId)).data.inscritosUids);
+        // Só a instituição dona marca a presença, e só uma vez (de 'pendente' para veio/faltou).
+        allow update: if autenticado() && donoDaNecessidade(needId)
+                      && soMudou(['presenca', 'horas'])
+                      && resource.data.presenca == 'pendente'
+                      && request.resource.data.presenca in ['confirmada', 'faltou']
+                      && (request.resource.data.presenca == 'confirmada' || request.resource.data.horas == 0);
       }
     }
 

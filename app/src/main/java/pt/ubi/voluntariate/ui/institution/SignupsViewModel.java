@@ -75,7 +75,7 @@ public class SignupsViewModel extends ViewModel {
     public void cancelar(String motivo) {
         Need n = need.getValue();
         if (n == null) return;
-        repo.cancelNeed(n, motivo, callback("Necessidade cancelada. Avisámos os inscritos."));
+        repo.cancelNeed(n, motivo, callback("Necessidade cancelada."));
     }
 
     private Callback<Void> callback(String sucesso) {

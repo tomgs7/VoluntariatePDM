@@ -51,7 +51,13 @@ public class SignupsActivity extends AppCompatActivity {
         vm = new ViewModelProvider(this).get(SignupsViewModel.class);
         vm.iniciar(getIntent().getStringExtra(EXTRA_ID));
 
-        adapter = new SignupAdapter((s, veio) -> vm.confirmar(s, veio));
+        // A marcação não se desfaz, por isso pede confirmação
+        adapter = new SignupAdapter((s, veio) -> new MaterialAlertDialogBuilder(this)
+                .setTitle(veio ? "Confirmar a presença de " + s.nome + "?" : "Marcar falta a " + s.nome + "?")
+                .setMessage("Depois de marcada, a presença já não pode ser alterada.")
+                .setNegativeButton("Voltar", null)
+                .setPositiveButton(veio ? "Veio" : "Faltou", (d, w) -> vm.confirmar(s, veio))
+                .show());
         b.rvInscritos.setLayoutManager(new LinearLayoutManager(this));
         b.rvInscritos.setAdapter(adapter);
 

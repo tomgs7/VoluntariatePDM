@@ -37,6 +37,7 @@ public class PublishFragment extends Fragment {
     private int ano = -1, mes, dia;
     private int hIni = -1, mIni, hFim = -1, mFim;
     private int vagas = 3;
+    private static final String ESTADO = "escolhas";
 
     @Nullable
     @Override
@@ -66,6 +67,25 @@ public class PublishFragment extends Fragment {
         b.btnMais.setOnClickListener(v -> mudarVagas(+1));
         b.btnPublicar.setOnClickListener(v -> publicar());
 
+        // Depois de rodar o ecrã: repor o que já tinha sido escolhido e voltar a ligar
+        // os seletores que estavam abertos (o Android recria-os, mas sem os listeners)
+        if (savedInstanceState != null) {
+            int[] e = savedInstanceState.getIntArray(ESTADO);
+            if (e != null) {
+                ano = e[0]; mes = e[1]; dia = e[2];
+                hIni = e[3]; mIni = e[4]; hFim = e[5]; mFim = e[6];
+                vagas = e[7];
+            }
+            mostrarEscolhas();
+        }
+        @SuppressWarnings("unchecked")
+        MaterialDatePicker<Long> data = (MaterialDatePicker<Long>) getChildFragmentManager().findFragmentByTag("data");
+        if (data != null) ligarData(data);
+        for (boolean inicio : new boolean[]{true, false}) {
+            MaterialTimePicker hora = (MaterialTimePicker) getChildFragmentManager().findFragmentByTag(tagHora(inicio));
+            if (hora != null) ligarHora(hora, inicio);
+        }
+
         vm.getAPublicar().observe(getViewLifecycleOwner(), a -> {
             b.progress.setVisibility(a ? View.VISIBLE : View.GONE);
             b.btnPublicar.setEnabled(!a);
@@ -87,6 +107,27 @@ public class PublishFragment extends Fragment {
         });
     }
 
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putIntArray(ESTADO, new int[]{ano, mes, dia, hIni, mIni, hFim, mFim, vagas});
+    }
+
+    private void mostrarEscolhas() {
+        if (ano >= 0) b.btnData.setText(Formatos.dataLonga(new Timestamp(montar(0, 0).getTime())));
+        if (hIni >= 0) b.btnHoraInicio.setText("Das " + hhmm(hIni, mIni));
+        if (hFim >= 0) b.btnHoraFim.setText("Às " + hhmm(hFim, mFim));
+        b.tvVagas.setText(String.valueOf(vagas));
+    }
+
+    private static String hhmm(int h, int m) {
+        return String.format(Formatos.PT, "%02d:%02d", h, m);
+    }
+
+    private static String tagHora(boolean inicio) {
+        return inicio ? "horaInicio" : "horaFim";
+    }
+
     private void mudarVagas(int delta) {
         vagas = Math.max(1, Math.min(50, vagas + delta));
         b.tvVagas.setText(String.valueOf(vagas));
@@ -100,6 +141,11 @@ public class PublishFragment extends Fragment {
                 .setTitleText("Quando?")
                 .setCalendarConstraints(limites)
                 .build();
+        ligarData(picker);
+        picker.show(getChildFragmentManager(), "data");
+    }
+
+    private void ligarData(MaterialDatePicker<Long> picker) {
         picker.addOnPositiveButtonClickListener(millis -> {
             // O DatePicker devolve a meia-noite em UTC do dia escolhido
             Calendar utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
@@ -107,9 +153,8 @@ public class PublishFragment extends Fragment {
             ano = utc.get(Calendar.YEAR);
             mes = utc.get(Calendar.MONTH);
             dia = utc.get(Calendar.DAY_OF_MONTH);
-            b.btnData.setText(Formatos.dataLonga(new Timestamp(montar(0, 0).getTime())));
+            mostrarEscolhas();
         });
-        picker.show(getChildFragmentManager(), "data");
     }
 
     private void escolherHora(boolean inicio) {
@@ -119,19 +164,21 @@ public class PublishFragment extends Fragment {
                 .setMinute(0)
                 .setTitleText(inicio ? "Das" : "Às")
                 .build();
+        ligarHora(picker, inicio);
+        picker.show(getChildFragmentManager(), tagHora(inicio));
+    }
+
+    private void ligarHora(MaterialTimePicker picker, boolean inicio) {
         picker.addOnPositiveButtonClickListener(v -> {
-            String txt = String.format(Formatos.PT, "%02d:%02d", picker.getHour(), picker.getMinute());
             if (inicio) {
                 hIni = picker.getHour();
                 mIni = picker.getMinute();
-                b.btnHoraInicio.setText("Das " + txt);
             } else {
                 hFim = picker.getHour();
                 mFim = picker.getMinute();
-                b.btnHoraFim.setText("Às " + txt);
             }
+            mostrarEscolhas();
         });
-        picker.show(getChildFragmentManager(), "hora");
     }
 
     private Calendar montar(int h, int m) {

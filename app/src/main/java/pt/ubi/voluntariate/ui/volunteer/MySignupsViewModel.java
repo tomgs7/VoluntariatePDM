@@ -30,6 +30,12 @@ public class MySignupsViewModel extends ViewModel {
         escuta = new NeedRepository().listenMySignups(uid, new DataListener<List<Need>>() {
             @Override
             public void onData(List<Need> lista, boolean daCache) {
+                // Lista vazia vinda só da cache = ainda não falámos com o servidor, não "zero inscrições"
+                if (daCache && lista.isEmpty()) {
+                    erro.setValue("Sem ligação. As tuas inscrições aparecem quando voltares a ter rede.");
+                    return;
+                }
+                erro.setValue(null);
                 List<Need> prox = new ArrayList<>();
                 List<Need> pass = new ArrayList<>();
                 for (Need n : lista) {

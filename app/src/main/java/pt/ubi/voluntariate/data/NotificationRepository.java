@@ -1,5 +1,7 @@
 package pt.ubi.voluntariate.data;
 
+import android.util.Log;
+
 import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -28,6 +30,7 @@ public class NotificationRepository {
 
     /** Limite de escritas por WriteBatch no Firestore é 500. */
     private static final int MAX_BATCH = 450;
+    private static final String TAG = "Avisos";
 
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
@@ -74,7 +77,8 @@ public class NotificationRepository {
             batch.set(col().document(), a);
             n++;
         }
-        batch.commit();
+        // Os avisos são secundários: se falharem, a ação principal já foi feita, por isso só registamos
+        batch.commit().addOnFailureListener(e -> Log.w(TAG, "Falhou o envio de avisos", e));
     }
 
     /** Avisa os voluntários que escolheram a causa desta necessidade. */
@@ -93,7 +97,8 @@ public class NotificationRepository {
                             + ": " + need.titulo + ", " + Formatos.diaCurto(need.inicio)
                             + " às " + Formatos.hora(need.inicio) + ".";
                     notifyUsers(uids, titulo, texto, need.id);
-                });
+                })
+                .addOnFailureListener(e -> Log.w(TAG, "Falhou a procura de voluntários a avisar", e));
     }
 
     public void markAllRead(List<AppNotification> lista) {
