@@ -95,6 +95,12 @@
         android:paddingTop="8dp">
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnQr"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Mostrar QR de check-in" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnFecharInscricoes"
             style="@style/Widget.Voluntariate.Button.Outlined"
             android:layout_width="match_parent"

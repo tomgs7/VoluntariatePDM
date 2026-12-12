@@ -112,14 +112,14 @@ public class InstitutionViewModel extends ViewModel {
     // ----- Estatísticas -----
 
     /** Voluntários inscritos em ações que ainda não terminaram. */
-    public int aCaminho(List<Need> lista) {
+    public static int aCaminho(List<Need> lista) {
         int n = 0;
         for (Need x : lista) if (!x.isCancelada() && !x.jaTerminou()) n += x.inscritos;
         return n;
     }
 
     /** Necessidades futuras com vagas por preencher. */
-    public int abertas(List<Need> lista) {
+    public static int abertas(List<Need> lista) {
         int n = 0;
         for (Need x : lista) {
             if (!x.isCancelada() && !x.jaTerminou() && !x.isEsgotada()
@@ -128,17 +128,17 @@ public class InstitutionViewModel extends ViewModel {
         return n;
     }
 
-    public int totalInscricoes(List<Need> lista) {
+    public static int totalInscricoes(List<Need> lista) {
         int n = 0;
         for (Need x : lista) if (!x.isCancelada()) n += x.inscritos;
         return n;
     }
 
-    /** % de necessidades (não canceladas) que ficaram com todas as vagas preenchidas. */
-    public int taxaCheias(List<Need> lista) {
+    /** % das ações já terminadas (e não canceladas) que ficaram com todas as vagas preenchidas. */
+    public static int taxaCheias(List<Need> lista) {
         int total = 0, cheias = 0;
         for (Need x : lista) {
-            if (x.isCancelada()) continue;
+            if (x.isCancelada() || !x.jaTerminou()) continue;
             total++;
             if (x.isEsgotada()) cheias++;
         }

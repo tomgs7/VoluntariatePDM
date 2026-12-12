@@ -6,6 +6,7 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.MetadataChanges;
 import com.google.firebase.firestore.Query;
@@ -14,6 +15,7 @@ import com.google.firebase.firestore.Transaction;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 import pt.ubi.voluntariate.model.Need;
 import pt.ubi.voluntariate.model.Signup;
@@ -90,6 +92,17 @@ public class NeedRepository {
         });
     }
 
+    /** A minha inscrição nesta necessidade (null se não estiver inscrito). */
+    public ListenerRegistration listenSignup(String needId, String uid, DataListener<Signup> l) {
+        return signups(needId).document(uid).addSnapshotListener((doc, e) -> {
+            if (e != null) {
+                l.onError(Erros.traduzir(e));
+                return;
+            }
+            if (doc != null) l.onData(doc.toObject(Signup.class), doc.getMetadata().isFromCache());
+        });
+    }
+
     private ListenerRegistration listenList(Query q, DataListener<List<Need>> l) {
         // INCLUDE: sem isto, se a 1.ª resposta vier da cache e o servidor confirmar os mesmos
         // dados, não chega novo evento e o aviso "Sem ligação" ficava sempre visível.
@@ -141,50 +154,77 @@ public class NeedRepository {
                 .addOnFailureListener(e -> cb.onError(Erros.traduzir(e)));
     }
 
-    /** Fecha (ou reabre) as inscrições. */
-    public void setEstado(String needId, String estado, Callback<Void> cb) {
-        needs().document(needId).update("estado", estado)
-                .addOnSuccessListener(v -> cb.onSuccess(null))
+    /** Prefixo do conteúdo do QR: "voluntariate:<needId>:<código>". */
+    private static final String QR_PREFIXO = "voluntariate:";
+
+    /**
+     * Conteúdo do QR de check-in desta necessidade. O código fica em needs/{id}/privado/qr,
+     * que só a instituição dona consegue ler; é criado na primeira vez que se pede o QR.
+     */
+    public void getCheckinQr(String needId, Callback<String> cb) {
+        DocumentReference ref = needs().document(needId).collection("privado").document("qr");
+        ref.get()
+                .addOnSuccessListener(doc -> {
+                    String token = doc.getString("token");
+                    if (token != null) {
+                        cb.onSuccess(QR_PREFIXO + needId + ":" + token);
+                        return;
+                    }
+                    String novo = UUID.randomUUID().toString();
+                    ref.set(Collections.singletonMap("token", novo))
+                            .addOnSuccessListener(v -> cb.onSuccess(QR_PREFIXO + needId + ":" + novo))
+                            .addOnFailureListener(e -> cb.onError(Erros.traduzir(e)));
+                })
                 .addOnFailureListener(e -> cb.onError(Erros.traduzir(e)));
     }
 
     /**
-     * Marca se o voluntário veio ou faltou. Se veio, as horas da ação são somadas
-     * ao perfil dele. Usa uma TRANSAÇÃO: só escreve se a presença ainda estiver pendente,
-     * para um duplo toque em "Veio" não somar as horas duas vezes.
+     * Check-in: o voluntário lê o QR que a instituição mostra no local e a presença fica
+     * marcada. Numa TRANSAÇÃO, a inscrição passa a 'confirmada' e as horas da ação são somadas
+     * ao perfil; só escreve se a presença ainda estiver pendente, para não contar duas vezes.
+     * As regras confirmam o código do QR, que a ação está a decorrer e as horas.
      */
-    public void confirmPresence(Need need, Signup signup, boolean veio, Callback<Void> cb) {
-        double horas = veio ? need.duracaoHoras() : 0;
-        DocumentReference signupRef = signups(need.id).document(signup.uid);
-        DocumentReference userRef = db.collection("users").document(signup.uid);
+    public void checkIn(Need need, String uid, String conteudoQr, Callback<Void> cb) {
+        String esperado = QR_PREFIXO + need.id + ":";
+        if (conteudoQr == null || !conteudoQr.startsWith(esperado)) {
+            cb.onError("Este QR não é o desta ação.");
+            return;
+        }
+        double horas = need.duracaoHoras();
+        DocumentReference signupRef = signups(need.id).document(uid);
+        DocumentReference userRef = db.collection("users").document(uid);
 
         db.runTransaction((Transaction.Function<Void>) tx -> {
                     Signup atual = tx.get(signupRef).toObject(Signup.class);
-                    if (atual == null) throw new RegraException("Esta inscrição já não existe.");
+                    if (atual == null) throw new RegraException("Não estás inscrito nesta ação.");
                     if (!Signup.PRESENCA_PENDENTE.equals(atual.presenca)) {
-                        throw new RegraException("A presença já foi marcada.");
+                        throw new RegraException("A tua presença já está marcada.");
                     }
-
                     tx.update(signupRef,
-                            "presenca", veio ? Signup.PRESENCA_CONFIRMADA : Signup.PRESENCA_FALTOU,
-                            "horas", horas);
-                    if (veio) {
-                        tx.update(userRef,
-                                "horasConfirmadas", FieldValue.increment(horas),
-                                "participacoes", FieldValue.increment(1),
-                                // As regras usam isto para confirmar que as horas vêm desta inscrição
-                                "ultimaConfirmacao", need.id);
-                    }
+                            "presenca", Signup.PRESENCA_CONFIRMADA,
+                            "horas", horas,
+                            "checkinEm", FieldValue.serverTimestamp(),
+                            "qrToken", conteudoQr.substring(esperado.length()));
+                    tx.update(userRef,
+                            "horasConfirmadas", FieldValue.increment(horas),
+                            "participacoes", FieldValue.increment(1),
+                            // As regras usam isto para confirmar que as horas vêm desta inscrição
+                            "ultimaConfirmacao", need.id);
                     return null;
                 })
-                .addOnSuccessListener(v -> {
-                    if (veio) {
-                        notifications.notifyUser(signup.uid, "Horas confirmadas",
-                                need.instituicaoNome + " confirmou " + Formatos.horas(horas)
-                                        + " de " + need.titulo + ".", need.id);
-                    }
-                    cb.onSuccess(null);
-                })
+                .addOnSuccessListener(v -> cb.onSuccess(null))
+                .addOnFailureListener(e -> {
+                    boolean recusado = e instanceof FirebaseFirestoreException
+                            && ((FirebaseFirestoreException) e).getCode()
+                            == FirebaseFirestoreException.Code.PERMISSION_DENIED;
+                    cb.onError(recusado ? "QR inválido, ou a ação não está a decorrer." : Erros.traduzir(e));
+                });
+    }
+
+    /** Fecha (ou reabre) as inscrições. */
+    public void setEstado(String needId, String estado, Callback<Void> cb) {
+        needs().document(needId).update("estado", estado)
+                .addOnSuccessListener(v -> cb.onSuccess(null))
                 .addOnFailureListener(e -> cb.onError(Erros.traduzir(e)));
     }
 
@@ -207,12 +247,8 @@ public class NeedRepository {
                     DocumentSnapshot snap = tx.get(needRef);
                     Need n = snap.toObject(Need.class);
                     if (n == null) throw new RegraException("Esta ação já não existe.");
-                    if (!Need.ESTADO_ABERTA.equals(n.estado)) {
-                        throw new RegraException("As inscrições estão fechadas.");
-                    }
-                    if (n.jaComecou()) throw new RegraException("Esta ação já começou.");
-                    if (n.isInscrito(voluntario.id)) throw new RegraException("Já estás inscrito.");
-                    if (n.inscritos >= n.vagas) throw new RegraException("Já não há vagas.");
+                    String motivo = n.motivoParaNaoInscrever(voluntario.id);
+                    if (motivo != null) throw new RegraException(motivo);
 
                     Signup s = new Signup();
                     s.nome = voluntario.nome;

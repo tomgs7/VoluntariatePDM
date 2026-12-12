@@ -35,23 +35,30 @@ service cloud.firestore {
       allow update: if (souEu(uid)
                         && !request.resource.data.diff(resource.data).affectedKeys()
                               .hasAny(['horasConfirmadas', 'participacoes', 'verificada', 'tipo', 'ultimaConfirmacao']))
-                    || horasConfirmadasPelaInstituicao(uid);
+                    || horasPeloQr(uid);
       allow delete: if false;
     }
 
-    // As horas só sobem na mesma transação em que a instituição dona da necessidade
-    // passa a inscrição deste voluntário de 'pendente' para 'confirmada'
-    // (ultimaConfirmacao diz qual é a necessidade).
-    function horasConfirmadasPelaInstituicao(uid) {
+    // As horas só sobem na mesma transação em que o próprio voluntário marca a presença
+    // com o QR (a inscrição passa de 'pendente' para 'confirmada'; ultimaConfirmacao diz qual é
+    // a necessidade). As horas têm de ser as dessa inscrição, que a regra das inscrições valida.
+    function horasPeloQr(uid) {
       let needId = request.resource.data.ultimaConfirmacao;
       let signup = /databases/$(database)/documents/needs/$(needId)/signups/$(uid);
-      return autenticado() && !souEu(uid)
+      return souEu(uid)
           && soMudou(['horasConfirmadas', 'participacoes', 'ultimaConfirmacao'])
-          && donoDaNecessidade(needId)
           && get(signup).data.presenca == 'pendente'
           && getAfter(signup).data.presenca == 'confirmada'
           && request.resource.data.horasConfirmadas == resource.data.horasConfirmadas + getAfter(signup).data.horas
           && request.resource.data.participacoes == resource.data.participacoes + 1;
+    }
+
+    // Presença pelo QR: a ação está a decorrer, não foi cancelada e as horas são a sua duração.
+    function presencaValida(needId) {
+      let n = get(/databases/$(database)/documents/needs/$(needId)).data;
+      return n.estado != 'cancelada'
+          && request.time >= n.inicio && request.time <= n.fim
+          && math.abs(request.resource.data.horas * 3600000 - (n.fim.toMillis() - n.inicio.toMillis())) < 1000;
     }
 
     // O voluntário só se junta ou sai a si próprio da lista de inscritos, o contador
@@ -92,21 +99,32 @@ service cloud.firestore {
 
       // ---------------- signups ----------------
       match /signups/{uid} {
-        allow read: if autenticado();
+        // Só o próprio e a instituição dona (a inscrição guarda o código do QR depois do check-in)
+        allow read: if souEu(uid) || (autenticado() && donoDaNecessidade(needId));
         // Só se cria com presença pendente, sem horas, e ocupando a vaga na mesma transação.
         allow create: if souEu(uid)
                       && request.resource.data.presenca == 'pendente'
                       && request.resource.data.horas == 0
+                      && request.resource.data.get('checkinEm', null) == null
                       && uid in getAfter(/databases/$(database)/documents/needs/$(needId)).data.inscritosUids;
         // Depois de a instituição marcar a presença, a inscrição já não pode ser cancelada.
         allow delete: if souEu(uid) && resource.data.presenca == 'pendente'
                       && !(uid in getAfter(/databases/$(database)/documents/needs/$(needId)).data.inscritosUids);
-        // Só a instituição dona marca a presença, e só uma vez (de 'pendente' para veio/faltou).
-        allow update: if autenticado() && donoDaNecessidade(needId)
-                      && soMudou(['presenca', 'horas'])
+        // A presença só é marcada pelo próprio voluntário ao ler o QR da instituição, e só uma vez:
+        // o código tem de ser o certo e a hora do check-in é a do servidor.
+        allow update: if souEu(uid)
+                      && soMudou(['presenca', 'horas', 'checkinEm', 'qrToken'])
                       && resource.data.presenca == 'pendente'
-                      && request.resource.data.presenca in ['confirmada', 'faltou']
-                      && (request.resource.data.presenca == 'confirmada' || request.resource.data.horas == 0);
+                      && request.resource.data.presenca == 'confirmada'
+                      && request.resource.data.checkinEm == request.time
+                      && request.resource.data.qrToken
+                         == get(/databases/$(database)/documents/needs/$(needId)/privado/qr).data.token
+                      && presencaValida(needId);
+      }
+
+      // Código secreto do QR de check-in: só a instituição dona o lê e cria
+      match /privado/{doc} {
+        allow read, write: if autenticado() && donoDaNecessidade(needId);
       }
     }
 

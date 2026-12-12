@@ -18,6 +18,7 @@ import com.google.android.material.chip.Chip;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import pt.ubi.voluntariate.databinding.FragmentHomeBinding;
@@ -27,6 +28,7 @@ import pt.ubi.voluntariate.model.User;
 import pt.ubi.voluntariate.ui.common.NeedAdapter;
 import pt.ubi.voluntariate.ui.detail.NeedDetailActivity;
 import pt.ubi.voluntariate.ui.notifications.NotificationsActivity;
+import pt.ubi.voluntariate.util.Chips;
 import pt.ubi.voluntariate.util.Formatos;
 
 /** Início do voluntário: filtros por causa, "a tua próxima ação" e a lista de avisos. */
@@ -77,15 +79,7 @@ public class HomeFragment extends Fragment {
         filtros.add(HomeViewModel.FILTRO_TUDO);
         filtros.addAll(Categorias.TODAS);
 
-        String atual = vm.getFiltro().getValue();
-        for (String f : filtros) {
-            Chip c = new Chip(requireContext());
-            c.setText(f);
-            c.setCheckable(true);
-            c.setId(View.generateViewId());
-            b.chipsFiltro.addView(c);
-            if (f.equals(atual)) c.setChecked(true);
-        }
+        Chips.criar(b.chipsFiltro, filtros, Collections.singletonList(vm.getFiltro().getValue()));
         b.chipsFiltro.setOnCheckedStateChangeListener((group, ids) -> {
             if (ids.isEmpty()) return;
             Chip c = group.findViewById(ids.get(0));
@@ -133,10 +127,8 @@ public class HomeFragment extends Fragment {
             return;
         }
         b.cardProxima.setVisibility(View.VISIBLE);
-        b.tvProximaLabel.setText("A tua próxima ação · " + Formatos.faltaTempo(n.inicio).toLowerCase());
-        String dia = Formatos.diaCurto(n.inicio);
-        if (!dia.isEmpty()) dia = dia.substring(0, 1).toUpperCase() + dia.substring(1);
-        b.tvProximaTitulo.setText(dia + ", " + Formatos.hora(n.inicio) + " · " + n.titulo);
+        b.tvProximaLabel.setText("A tua próxima ação · " + Formatos.faltaTempo(n.inicio).toLowerCase(Formatos.PT));
+        b.tvProximaTitulo.setText(Formatos.maiuscula(Formatos.diaCurto(n.inicio)) + ", " + Formatos.hora(n.inicio) + " · " + n.titulo);
         b.tvProximaLocal.setText(n.instituicaoNome + " · " + n.local);
         b.cardProxima.setOnClickListener(v -> abrir(n));
     }

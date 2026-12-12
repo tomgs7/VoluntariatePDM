@@ -31,10 +31,6 @@ public class AuthViewModel extends ViewModel {
         return sessao;
     }
 
-    public boolean temSessaoAberta() {
-        return repo.getCurrentUser() != null;
-    }
-
     /** Se já houver sessão aberta, carrega o perfil e salta o ecrã de entrada. */
     public void verificarSessao() {
         String uid = repo.getUid();

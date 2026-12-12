@@ -9,17 +9,15 @@ import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.chip.Chip;
 import com.google.android.material.snackbar.Snackbar;
-
-import java.util.ArrayList;
-import java.util.List;
 
 import pt.ubi.voluntariate.R;
 import pt.ubi.voluntariate.databinding.ActivityRegisterBinding;
 import pt.ubi.voluntariate.model.Categorias;
 import pt.ubi.voluntariate.model.User;
+import pt.ubi.voluntariate.util.Chips;
 import pt.ubi.voluntariate.util.Navegacao;
+import pt.ubi.voluntariate.util.Formatos;
 import pt.ubi.voluntariate.util.Janela;
 
 /** Registo: escolher "Quero ajudar" ou "Represento uma instituição" e preencher os dados. */
@@ -36,12 +34,7 @@ public class RegisterActivity extends AppCompatActivity {
         setContentView(b.getRoot());
         Janela.ajustarAsBarras(b.getRoot());
 
-        for (String c : Categorias.TODAS) {
-            Chip chip = new Chip(this);
-            chip.setText(c);
-            chip.setCheckable(true);
-            b.chipsCausas.addView(chip);
-        }
+        Chips.criar(b.chipsCausas, Categorias.TODAS, null);
 
         if (savedInstanceState != null) instituicao = savedInstanceState.getBoolean("inst");
         escolherTipo(instituicao);
@@ -85,9 +78,9 @@ public class RegisterActivity extends AppCompatActivity {
     }
 
     private void criarConta() {
-        String nome = LoginActivity.texto(b.etNome.getText());
-        String email = LoginActivity.texto(b.etEmail.getText());
-        String pass = LoginActivity.texto(b.etPassword.getText());
+        String nome = Formatos.texto(b.etNome.getText());
+        String email = Formatos.texto(b.etEmail.getText());
+        String pass = Formatos.texto(b.etPassword.getText());
 
         b.tilNome.setError(null);
         b.tilEmail.setError(null);
@@ -114,8 +107,8 @@ public class RegisterActivity extends AppCompatActivity {
 
         if (instituicao) {
             u.tipo = User.TIPO_INSTITUICAO;
-            u.morada = LoginActivity.texto(b.etMorada.getText());
-            u.descricao = LoginActivity.texto(b.etDescricao.getText());
+            u.morada = Formatos.texto(b.etMorada.getText());
+            u.descricao = Formatos.texto(b.etDescricao.getText());
             u.verificada = false;
             if (u.morada.isEmpty()) {
                 b.tilMorada.setError("Escreve a morada");
@@ -123,7 +116,7 @@ public class RegisterActivity extends AppCompatActivity {
             }
         } else {
             u.tipo = User.TIPO_VOLUNTARIO;
-            u.causas = causasEscolhidas();
+            u.causas = Chips.escolhidos(b.chipsCausas);
             if (u.causas.isEmpty()) {
                 Snackbar.make(b.getRoot(), "Escolhe pelo menos uma causa.", Snackbar.LENGTH_SHORT).show();
                 ok = false;
@@ -131,14 +124,5 @@ public class RegisterActivity extends AppCompatActivity {
         }
 
         if (ok) vm.registar(u, pass);
-    }
-
-    private List<String> causasEscolhidas() {
-        List<String> r = new ArrayList<>();
-        for (int i = 0; i < b.chipsCausas.getChildCount(); i++) {
-            Chip c = (Chip) b.chipsCausas.getChildAt(i);
-            if (c.isChecked()) r.add(c.getText().toString());
-        }
-        return r;
     }
 }

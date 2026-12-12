@@ -29,3 +29,8 @@ CLAUDE.local.md
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Testes das regras (npm)
+node_modules/
+firebase-debug.log
+firestore-debug.log

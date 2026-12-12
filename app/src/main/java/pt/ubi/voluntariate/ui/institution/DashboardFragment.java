@@ -68,8 +68,8 @@ public class DashboardFragment extends Fragment {
             futuras.addAll(passadas);
             adapter.submitList(futuras);
 
-            b.tvACaminho.setText(String.valueOf(vm.aCaminho(lista)));
-            b.tvAbertas.setText(String.valueOf(vm.abertas(lista)));
+            b.tvACaminho.setText(String.valueOf(InstitutionViewModel.aCaminho(lista)));
+            b.tvAbertas.setText(String.valueOf(InstitutionViewModel.abertas(lista)));
             b.tvVazio.setVisibility(lista.isEmpty() ? View.VISIBLE : View.GONE);
         });
 

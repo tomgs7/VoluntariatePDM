@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -14,6 +15,9 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.WriterException;
+import com.journeyapps.barcodescanner.BarcodeEncoder;
 
 import java.util.List;
 
@@ -26,8 +30,8 @@ import pt.ubi.voluntariate.util.Formatos;
 import pt.ubi.voluntariate.util.Janela;
 
 /**
- * Ecrãs "Inscritos" e "Confirmar presenças" do protótipo, juntos:
- * antes da ação vê-se quem vem (ao vivo); depois de começar aparecem os botões Veio/Faltou.
+ * Ecrãs "Inscritos" e "Confirmar presenças" do protótipo, juntos: vê-se ao vivo quem se
+ * inscreve e, durante a ação, quem já leu o QR de check-in (presença marcada).
  */
 public class SignupsActivity extends AppCompatActivity {
 
@@ -51,19 +55,18 @@ public class SignupsActivity extends AppCompatActivity {
         vm = new ViewModelProvider(this).get(SignupsViewModel.class);
         vm.iniciar(getIntent().getStringExtra(EXTRA_ID));
 
-        // A marcação não se desfaz, por isso pede confirmação
-        adapter = new SignupAdapter((s, veio) -> new MaterialAlertDialogBuilder(this)
-                .setTitle(veio ? "Confirmar a presença de " + s.nome + "?" : "Marcar falta a " + s.nome + "?")
-                .setMessage("Depois de marcada, a presença já não pode ser alterada.")
-                .setNegativeButton("Voltar", null)
-                .setPositiveButton(veio ? "Veio" : "Faltou", (d, w) -> vm.confirmar(s, veio))
-                .show());
+        adapter = new SignupAdapter();
         b.rvInscritos.setLayoutManager(new LinearLayoutManager(this));
         b.rvInscritos.setAdapter(adapter);
 
         b.btnVoltar.setOnClickListener(v -> finish());
         b.btnFecharInscricoes.setOnClickListener(v -> vm.alternarInscricoes());
         b.btnCancelarNecessidade.setOnClickListener(v -> pedirMotivoECancelar());
+        b.btnQr.setOnClickListener(v -> vm.pedirQr());
+        vm.getQr().observe(this, ev -> {
+            String conteudo = ev.getSeNaoTratado();
+            if (conteudo != null) mostrarQr(conteudo);
+        });
 
         vm.getNeed().observe(this, this::mostrarNeed);
         vm.getSignups().observe(this, this::mostrarSignups);
@@ -103,16 +106,18 @@ public class SignupsActivity extends AppCompatActivity {
         b.tvEstado.setBackgroundResource(fundo);
         b.tvEstado.setTextColor(ContextCompat.getColor(this, cor));
 
-        boolean podeConfirmar = n.jaComecou() && !n.isCancelada();
-        adapter.setPodeConfirmar(podeConfirmar);
-        b.tvAjuda.setText(podeConfirmar
-                ? "Marca quem veio. Só as horas confirmadas contam para o perfil do voluntário ("
+        b.tvAjuda.setText(n.jaComecou() && !n.isCancelada()
+                ? "Mostra o QR no local: a presença fica marcada quando o voluntário o lê ("
                 + Formatos.horas(n.duracaoHoras()) + " cada)."
                 : "Vês aqui, em tempo real, quem se inscreve.");
 
-        // Fechar/cancelar só faz sentido antes de a ação começar
+        // Fechar/cancelar só faz sentido antes de a ação começar; o QR até ela terminar
         boolean editavel = !n.isCancelada() && !n.jaComecou();
-        b.acoes.setVisibility(editavel ? View.VISIBLE : View.GONE);
+        boolean qrUtil = !n.isCancelada() && !n.jaTerminou();
+        b.acoes.setVisibility(qrUtil ? View.VISIBLE : View.GONE);
+        b.btnQr.setVisibility(qrUtil ? View.VISIBLE : View.GONE);
+        b.btnFecharInscricoes.setVisibility(editavel ? View.VISIBLE : View.GONE);
+        b.btnCancelarNecessidade.setVisibility(editavel ? View.VISIBLE : View.GONE);
         b.btnFecharInscricoes.setText(Need.ESTADO_ABERTA.equals(n.estado)
                 ? "Fechar inscrições" : "Reabrir inscrições");
     }
@@ -120,6 +125,25 @@ public class SignupsActivity extends AppCompatActivity {
     private void mostrarSignups(List<Signup> lista) {
         adapter.submitList(lista);
         b.tvVazio.setVisibility(lista.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    /** QR que a instituição mostra no local; os voluntários leem-no para fazer check-in. */
+    private void mostrarQr(String conteudo) {
+        ImageView img = new ImageView(this);
+        int lado = (int) (260 * getResources().getDisplayMetrics().density);
+        try {
+            img.setImageBitmap(new BarcodeEncoder().encodeBitmap(conteudo, BarcodeFormat.QR_CODE, lado, lado));
+        } catch (WriterException e) {
+            Snackbar.make(b.getRoot(), "Não foi possível gerar o QR.", Snackbar.LENGTH_LONG).show();
+            return;
+        }
+        img.setContentDescription("Código QR de check-in");
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("QR de check-in")
+                .setMessage("Os voluntários inscritos leem este código quando chegam.")
+                .setView(img)
+                .setPositiveButton("Fechar", null)
+                .show();
     }
 
     private void pedirMotivoECancelar() {

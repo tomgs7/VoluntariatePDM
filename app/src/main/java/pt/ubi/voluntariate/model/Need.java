@@ -75,6 +75,16 @@ public class Need {
         return inicio != null && inicio.toDate().getTime() <= System.currentTimeMillis();
     }
 
+    /** Porque é que este voluntário não se pode inscrever, ou null se pode. */
+    @Exclude
+    public String motivoParaNaoInscrever(String uid) {
+        if (isCancelada() || !ESTADO_ABERTA.equals(estado)) return "As inscrições estão fechadas.";
+        if (jaComecou()) return "Esta ação já começou.";
+        if (isInscrito(uid)) return "Já estás inscrito.";
+        if (isEsgotada()) return "Já não há vagas.";
+        return null;
+    }
+
     /** Duração em horas (ex.: 10h30–13h = 2.5). Usada para as horas confirmadas. */
     @Exclude
     public double duracaoHoras() {

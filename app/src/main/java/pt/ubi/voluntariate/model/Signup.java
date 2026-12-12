@@ -13,7 +13,6 @@ public class Signup {
 
     public static final String PRESENCA_PENDENTE = "pendente";
     public static final String PRESENCA_CONFIRMADA = "confirmada";
-    public static final String PRESENCA_FALTOU = "faltou";
 
     @DocumentId
     public String uid;
@@ -22,6 +21,9 @@ public class Signup {
     public Timestamp inscritoEm;
     public String presenca = PRESENCA_PENDENTE;
     public double horas;
+    /** Quando o voluntário leu o QR no local (null = ainda não fez check-in). */
+    public Timestamp checkinEm;
+    public String qrToken;
 
     public Signup() {
         // Construtor vazio obrigatório para o Firestore
@@ -33,7 +35,7 @@ public class Signup {
         if (!(o instanceof Signup)) return false;
         Signup s = (Signup) o;
         return Objects.equals(uid, s.uid) && Objects.equals(presenca, s.presenca)
-                && Objects.equals(nome, s.nome);
+                && Objects.equals(nome, s.nome) && Objects.equals(checkinEm, s.checkinEm);
     }
 
     @Override

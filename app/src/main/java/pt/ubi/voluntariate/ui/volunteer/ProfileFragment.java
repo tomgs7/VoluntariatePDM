@@ -13,19 +13,17 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.snackbar.Snackbar;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import pt.ubi.voluntariate.databinding.FragmentProfileBinding;
 import pt.ubi.voluntariate.model.Categorias;
 import pt.ubi.voluntariate.model.User;
+import pt.ubi.voluntariate.util.Chips;
 import pt.ubi.voluntariate.util.Formatos;
 import pt.ubi.voluntariate.util.Navegacao;
 
 /** O meu perfil: horas confirmadas, marcos e causas preferidas. */
 public class ProfileFragment extends Fragment {
 
-    /** Marcos do protótipo: 1.ª ação, 5 h, 10 h, 25 h */
+    /** Marcos de horas: a barra mostra o progresso até ao próximo. */
     private static final int[] MARCOS = {5, 10, 25, 50, 100};
 
     private FragmentProfileBinding b;
@@ -44,12 +42,9 @@ public class ProfileFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         vm = new ViewModelProvider(this).get(ProfileViewModel.class);
 
-        for (String c : Categorias.TODAS) {
-            Chip chip = new Chip(requireContext());
-            chip.setText(c);
-            chip.setCheckable(true);
-            b.chipsCausas.addView(chip);
-        }
+        Chips.criar(b.chipsCausas, Categorias.TODAS, null);
+        // Depois de rodar o ecrã os chips já vêm repostos: não os apagar com os dados do servidor
+        causasPreenchidas = savedInstanceState != null;
 
         vm.getUser().observe(getViewLifecycleOwner(), this::mostrar);
         vm.getACaminho().observe(getViewLifecycleOwner(), n -> b.tvACaminho.setText(String.valueOf(n)));
@@ -58,7 +53,7 @@ public class ProfileFragment extends Fragment {
             if (m != null) Snackbar.make(b.getRoot(), m, Snackbar.LENGTH_SHORT).show();
         });
 
-        b.btnGuardarCausas.setOnClickListener(v -> vm.guardarCausas(causasEscolhidas()));
+        b.btnGuardarCausas.setOnClickListener(v -> vm.guardarCausas(Chips.escolhidos(b.chipsCausas)));
         b.btnTerminarSessao.setOnClickListener(v -> {
             vm.terminarSessao();
             Navegacao.irParaEntrada(requireActivity());
@@ -93,15 +88,6 @@ public class ProfileFragment extends Fragment {
                 c.setChecked(u.causas != null && u.causas.contains(c.getText().toString()));
             }
         }
-    }
-
-    private List<String> causasEscolhidas() {
-        List<String> r = new ArrayList<>();
-        for (int i = 0; i < b.chipsCausas.getChildCount(); i++) {
-            Chip c = (Chip) b.chipsCausas.getChildAt(i);
-            if (c.isChecked()) r.add(c.getText().toString());
-        }
-        return r;
     }
 
     @Override

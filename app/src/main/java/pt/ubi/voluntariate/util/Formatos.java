@@ -12,7 +12,7 @@ import java.util.Locale;
 /** Formatação de datas, horas e textos no estilo do protótipo ("10h30 – 13h", "Faltam 2"). */
 public final class Formatos {
 
-    public static final Locale PT = new Locale("pt", "PT");
+    public static final Locale PT = Locale.forLanguageTag("pt-PT");
 
     private Formatos() {
     }
@@ -58,8 +58,17 @@ public final class Formatos {
     /** "Sábado, 21 de novembro" */
     public static String dataLonga(Timestamp ts) {
         if (ts == null) return "";
-        String s = new SimpleDateFormat("EEEE, d 'de' MMMM", PT).format(ts.toDate());
-        return s.substring(0, 1).toUpperCase(PT) + s.substring(1);
+        return maiuscula(new SimpleDateFormat("EEEE, d 'de' MMMM", PT).format(ts.toDate()));
+    }
+
+    /** "hoje" -> "Hoje" */
+    public static String maiuscula(String s) {
+        return s == null || s.isEmpty() ? "" : s.substring(0, 1).toUpperCase(PT) + s.substring(1);
+    }
+
+    /** Texto de um campo, sem espaços nas pontas ("" se estiver vazio). */
+    public static String texto(CharSequence cs) {
+        return cs == null ? "" : cs.toString().trim();
     }
 
     /** "Falta 1", "Faltam 3", "Completa" */

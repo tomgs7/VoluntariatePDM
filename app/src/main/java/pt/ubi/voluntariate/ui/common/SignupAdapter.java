@@ -1,7 +1,6 @@
 package pt.ubi.voluntariate.ui.common;
 
 import android.view.LayoutInflater;
-import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -13,27 +12,11 @@ import pt.ubi.voluntariate.databinding.ItemSignupBinding;
 import pt.ubi.voluntariate.model.Signup;
 import pt.ubi.voluntariate.util.Formatos;
 
-/** Lista de inscritos de uma necessidade, com os botões "Veio" / "Faltou". */
+/** Lista de inscritos de uma necessidade e o estado da presença (marcada pelo QR). */
 public class SignupAdapter extends ListAdapter<Signup, SignupAdapter.VH> {
 
-    public interface OnPresenca {
-        void onPresenca(Signup s, boolean veio);
-    }
-
-    private final OnPresenca onPresenca;
-    /** Os botões só aparecem depois de a ação começar. */
-    private boolean podeConfirmar = false;
-
-    public SignupAdapter(OnPresenca onPresenca) {
+    public SignupAdapter() {
         super(DIFF);
-        this.onPresenca = onPresenca;
-    }
-
-    public void setPodeConfirmar(boolean pode) {
-        if (pode != podeConfirmar) {
-            podeConfirmar = pode;
-            notifyDataSetChanged();
-        }
     }
 
     @NonNull
@@ -50,20 +33,13 @@ public class SignupAdapter extends ListAdapter<Signup, SignupAdapter.VH> {
         b.tvNome.setText(s.nome);
         b.tvAvatar.setText(Formatos.iniciais(s.nome));
 
-        boolean pendente = Signup.PRESENCA_PENDENTE.equals(s.presenca);
         if (Signup.PRESENCA_CONFIRMADA.equals(s.presenca)) {
-            b.tvInfo.setText("Presença confirmada · " + Formatos.horas(s.horas));
-        } else if (Signup.PRESENCA_FALTOU.equals(s.presenca)) {
-            b.tvInfo.setText("Faltou");
+            b.tvInfo.setText(s.checkinEm != null
+                    ? "Presente (check-in às " + Formatos.hora(s.checkinEm) + ") · " + Formatos.horas(s.horas)
+                    : "Presença confirmada · " + Formatos.horas(s.horas));
         } else {
             b.tvInfo.setText("Inscreveu-se " + Formatos.relativo(s.inscritoEm));
         }
-
-        int vis = podeConfirmar && pendente ? View.VISIBLE : View.GONE;
-        b.btnVeio.setVisibility(vis);
-        b.btnFaltou.setVisibility(vis);
-        b.btnVeio.setOnClickListener(v -> onPresenca.onPresenca(s, true));
-        b.btnFaltou.setOnClickListener(v -> onPresenca.onPresenca(s, false));
     }
 
     static class VH extends RecyclerView.ViewHolder {

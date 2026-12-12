@@ -96,25 +96,24 @@ public class HomeViewModel extends ViewModel {
 
     private void recalcular() {
         List<Need> base = todas.getValue();
-        if (base == null) return;
-        String f = filtro.getValue();
         User u = user.getValue();
+        if (base != null) visiveis.setValue(filtrar(base, filtro.getValue(), u == null ? null : u.causas));
+    }
 
+    /** Necessidades a mostrar com este filtro ("Para ti", "Tudo" ou uma causa). Canceladas nunca. */
+    public static List<Need> filtrar(List<Need> base, String filtro, List<String> causas) {
+        // Sem causas escolhidas, "Para ti" mostra tudo
+        boolean semCausas = causas == null || causas.isEmpty();
         List<Need> r = new ArrayList<>();
         for (Need n : base) {
             if (n.isCancelada()) continue;
-            if (FILTRO_TUDO.equals(f)) {
-                r.add(n);
-            } else if (FILTRO_PARA_TI.equals(f)) {
-                // Sem causas escolhidas, "Para ti" mostra tudo
-                if (u == null || u.causas == null || u.causas.isEmpty() || u.causas.contains(n.categoria)) {
-                    r.add(n);
-                }
-            } else if (f != null && f.equals(n.categoria)) {
+            if (FILTRO_TUDO.equals(filtro)
+                    || (FILTRO_PARA_TI.equals(filtro) && (semCausas || causas.contains(n.categoria)))
+                    || (filtro != null && filtro.equals(n.categoria))) {
                 r.add(n);
             }
         }
-        visiveis.setValue(r);
+        return r;
     }
 
     /** "A tua próxima ação": a primeira necessidade futura em que estou inscrito. */

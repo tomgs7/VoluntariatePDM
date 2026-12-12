@@ -79,9 +79,19 @@ Usem **dois emuladores** (ou emulador + telemóvel) para ver o tempo real:
    - O sino do voluntário mostra o aviso da nova necessidade.
    - Ao inscrever-se, o contador "2 de 3" muda logo no ecrã da instituição.
 3. Para testar **presenças**: publicar uma ação que comece daqui a 2 min, inscrever o
-   voluntário, esperar que comece e marcar "Veio" — as horas aparecem no perfil do voluntário.
+   voluntário, esperar que comece, abrir "Mostrar QR de check-in" na instituição e ler o QR no
+   telemóvel do voluntário — a presença fica marcada e as horas aparecem logo no perfil.
 4. Para testar **sem ligação**: ligar o modo de avião no voluntário — aparece a faixa
    "Sem ligação" e o botão de inscrição fica desativado.
+
+### Testes automáticos
+
+- **Lógica da app** (JUnit, sem emulador): `app/src/test/.../LogicaTest.java` testa as regras da
+  inscrição (`Need.motivoParaNaoInscrever`), o filtro do Início, as estatísticas do Painel e os
+  formatos de datas/horas. Correr com `./gradlew test` (ou botão direito na pasta `test` → *Run*).
+- **Regras do Firestore** (no emulador): `teste-regras/` imita cada escrita da app e confirma o
+  que é permitido e o que é recusado (contas, inscrições, QR, horas, avisos). Precisa de Node.js e
+  Java: `cd teste-regras && npm install && npm test`.
 
 ## 3. Estrutura
 
@@ -89,7 +99,7 @@ Usem **dois emuladores** (ou emulador + telemóvel) para ver o tempo real:
 pt.ubi.voluntariate
 ├── model/          User, Need, Signup, AppNotification, Categorias
 ├── data/           AuthRepository, NeedRepository, NotificationRepository (só aqui há Firebase)
-├── util/           Formatos (datas "10h30 – 13h"), Navegacao, Event
+├── util/           Formatos (datas "10h30 – 13h"), Chips, Navegacao, Event, Janela, DadosTeste (só debug)
 └── ui/
     ├── auth/        StartActivity (splash), LoginActivity, RegisterActivity, AuthViewModel
     ├── volunteer/   VolunteerActivity + Home / MySignups / Profile (Fragment + ViewModel)
@@ -105,7 +115,8 @@ pt.ubi.voluntariate
 |---|---|
 | `users/{uid}` | nome, email, tipo (`voluntario`/`instituicao`), causas[], horasConfirmadas, participacoes, morada, descricao, verificada |
 | `needs/{id}` | titulo, descricao, categoria, local, instituicaoId, instituicaoNome, inicio, fim, vagas, inscritos, inscritosUids[], urgente, estado (`aberta`/`fechada`/`cancelada`) |
-| `needs/{id}/signups/{uid}` | nome, inscritoEm, presenca (`pendente`/`confirmada`/`faltou`), horas |
+| `needs/{id}/signups/{uid}` | nome, inscritoEm, presenca (`pendente`/`confirmada`), horas, checkinEm, qrToken |
+| `needs/{id}/privado/qr` | token (código secreto do QR; só a instituição dona o lê) |
 | `notifications/{id}` | paraUid, titulo, texto, needId, criadaEm, lida |
 
 ## 4. Decisões técnicas (para o relatório)
@@ -122,11 +133,13 @@ pt.ubi.voluntariate
   desativado offline.
 - **Notificações sem Cloud Functions:** enviar push exige o plano pago (Blaze). Os avisos são
   documentos em `notifications`, escritos pela app (nova necessidade → voluntários com essa
-  causa; inscrição/desistência → instituição; presença confirmada → voluntário).
-- **Horas só contam quando a instituição confirma**. Uma transação atualiza a inscrição e soma
-  as horas ao perfil de forma atómica, e só escreve se a presença ainda estiver `pendente`:
-  um duplo toque em "Veio" não conta as horas duas vezes. As regras impedem o voluntário de
-  mexer nas próprias horas.
+  causa; inscrição/desistência → instituição; presença marcada → visível ao vivo na lista da instituição).
+- **A presença só se marca com o QR.** A instituição gera um código secreto (em
+  `needs/{id}/privado/qr`, que só ela lê) e mostra-o como QR. Quando o voluntário o lê, uma
+  transação passa a inscrição a `confirmada` e soma as horas ao perfil, só se a presença ainda
+  estiver `pendente` (ler duas vezes não conta a dobrar). As regras confirmam o código, que a
+  ação está a decorrer e não foi cancelada, que as horas são a duração da ação e que o perfil
+  sobe exatamente essas horas. Ninguém marca presenças à mão.
 - **Não há inscrições depois do início, nem cancelamentos depois da presença:** a transação de
   inscrição recusa ações que já começaram. A de cancelamento recusa quando a presença já foi
   marcada, e as regras só deixam apagar a inscrição enquanto `presenca == 'pendente'`.
@@ -149,7 +162,8 @@ pt.ubi.voluntariate
 | Lista de espera | Por fazer |
 | Mensagens da ação (chat) / editar e repetir necessidade | Por fazer |
 | Certificado de horas em PDF (`android.graphics.pdf.PdfDocument`) | Por fazer |
-| Horário preferido (manhã/tarde/noite), distância, check-in QR, "Como correu?" | Não implementado (fora do âmbito) |
+| Presenças por QR (a instituição mostra o QR, o voluntário lê-o e a presença fica marcada) | Concluída |
+| Horário preferido (manhã/tarde/noite), distância, "Como correu?" | Não implementado (fora do âmbito) |
 | Push com a app fechada (FCM), verificação de NIF | Não implementado (exige Cloud Functions) |
 
 ### Correções feitas a 11/12/2026
@@ -157,7 +171,7 @@ pt.ubi.voluntariate
 | Problema | Correção | Estado |
 |---|---|---|
 | O build falhava em caminhos com acentos (`C:\Users\...` com á) | `android.overridePathCheck=true` no `gradle.properties` | Corrigido |
-| Duplo toque em "Veio" somava as horas e as participações duas vezes | `confirmPresence` passou de WriteBatch para transação, que só escreve com a presença `pendente` | Corrigido |
+| Marcar a presença duas vezes somava as horas a dobrar | A presença (agora pelo QR) é marcada numa transação que só escreve com a presença `pendente` | Corrigido |
 | Crash (`StringIndexOutOfBounds`) com a data de início vazia no detalhe e no Início | Verificação de texto vazio antes de pôr a 1.ª letra em maiúscula | Corrigido |
 | Era possível inscrever-se numa ação que já tinha começado | Verificação na transação (`"Esta ação já começou."`) e botão desativado no detalhe | Corrigido |
 | Era possível cancelar a inscrição depois de a presença ser marcada | Verificação na transação de cancelamento e nas regras (`delete` só com `presenca == 'pendente'`) | Corrigido |

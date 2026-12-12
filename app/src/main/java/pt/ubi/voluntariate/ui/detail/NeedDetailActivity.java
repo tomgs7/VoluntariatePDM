@@ -5,16 +5,20 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 
+import androidx.activity.result.ActivityResultLauncher;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
+import com.journeyapps.barcodescanner.ScanContract;
+import com.journeyapps.barcodescanner.ScanOptions;
 
 import pt.ubi.voluntariate.R;
 import pt.ubi.voluntariate.databinding.ActivityNeedDetailBinding;
 import pt.ubi.voluntariate.model.Need;
+import pt.ubi.voluntariate.model.Signup;
 import pt.ubi.voluntariate.model.User;
 import pt.ubi.voluntariate.util.Formatos;
 import pt.ubi.voluntariate.util.Janela;
@@ -49,6 +53,7 @@ public class NeedDetailActivity extends AppCompatActivity {
 
         vm.getNeed().observe(this, n -> mostrar());
         vm.getUser().observe(this, u -> mostrar());
+        vm.getMinhaInscricao().observe(this, s -> mostrar());
         vm.getOffline().observe(this, o -> mostrar());
         vm.getAProcessar().observe(this, p -> mostrar());
         vm.getMensagem().observe(this, ev -> {
@@ -66,8 +71,7 @@ public class NeedDetailActivity extends AppCompatActivity {
         boolean inscrito = n.isInscrito(vm.getUid());
 
         // Cabeçalho
-        String quando = Formatos.diaCurto(n.inicio);
-        b.tvQuando.setText(quando.isEmpty() ? "" : quando.substring(0, 1).toUpperCase() + quando.substring(1));
+        b.tvQuando.setText(Formatos.maiuscula(Formatos.diaCurto(n.inicio)));
         b.tvHoraInicio.setText(Formatos.hora(n.inicio));
         b.tvHoraFim.setText("– " + Formatos.hora(n.fim));
         b.tvData.setText(Formatos.dataLonga(n.inicio));
@@ -111,11 +115,24 @@ public class NeedDetailActivity extends AppCompatActivity {
         }
         b.btnAcao.setVisibility(View.VISIBLE);
 
-        if (inscrito) {
+        Signup minha = vm.getMinhaInscricao().getValue();
+        if (inscrito && minha != null && Signup.PRESENCA_CONFIRMADA.equals(minha.presenca)) {
+            b.btnAcao.setText("Presença marcada");
+            b.btnAcao.setEnabled(false);
+            nota(Formatos.horas(minha.horas) + " já contam no teu perfil. Obrigado!");
+        } else if (inscrito && n.jaComecou()) {
+            b.btnAcao.setText(aProcessar ? "A fazer check-in…" : "Fazer check-in (ler QR)");
+            b.btnAcao.setEnabled(!aProcessar && !offline);
+            b.btnAcao.setOnClickListener(v -> lerQr.launch(new ScanOptions()
+                    .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                    .setPrompt("Aponta para o QR que a instituição te mostra")
+                    .setBeepEnabled(false)));
+            nota("Já no local, lê o QR que a instituição te mostra: é assim que a tua presença fica marcada.");
+        } else if (inscrito) {
             b.btnAcao.setText("Cancelar inscrição");
-            b.btnAcao.setEnabled(!aProcessar && !offline && !n.jaComecou());
+            b.btnAcao.setEnabled(!aProcessar && !offline);
             b.btnAcao.setOnClickListener(v -> confirmarCancelamento());
-            nota(n.jaComecou() ? "A ação já começou." : "Se não puderes ir, cancela para libertar a vaga.");
+            nota("Se não puderes ir, cancela para libertar a vaga.");
         } else if (n.isEsgotada() || !Need.ESTADO_ABERTA.equals(n.estado)) {
             b.btnAcao.setText(n.isEsgotada() ? "Sem vagas" : "Inscrições fechadas");
             b.btnAcao.setEnabled(false);
@@ -131,6 +148,11 @@ public class NeedDetailActivity extends AppCompatActivity {
 
         if (offline) nota("Para te inscreveres precisas de rede. As vagas podem já ter mudado.");
     }
+
+    // Abre a câmara (a biblioteca pede a permissão) e devolve o texto do QR; null se o utilizador voltou atrás
+    private final ActivityResultLauncher<ScanOptions> lerQr = registerForActivityResult(new ScanContract(), r -> {
+        if (r.getContents() != null) vm.checkIn(r.getContents());
+    });
 
     private void confirmarCancelamento() {
         new MaterialAlertDialogBuilder(this)

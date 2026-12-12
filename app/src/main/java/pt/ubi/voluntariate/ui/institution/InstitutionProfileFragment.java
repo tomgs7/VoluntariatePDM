@@ -47,8 +47,8 @@ public class InstitutionProfileFragment extends Fragment {
 
         vm.getNeeds().observe(getViewLifecycleOwner(), lista -> {
             b.tvAvisos.setText(String.valueOf(lista.size()));
-            b.tvInscricoesTotal.setText(String.valueOf(vm.totalInscricoes(lista)));
-            b.tvTaxa.setText(vm.taxaCheias(lista) + "%");
+            b.tvInscricoesTotal.setText(String.valueOf(InstitutionViewModel.totalInscricoes(lista)));
+            b.tvTaxa.setText(InstitutionViewModel.taxaCheias(lista) + "%");
         });
 
         if (DadosTeste.disponivel(requireContext())) {

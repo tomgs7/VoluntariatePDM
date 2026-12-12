@@ -1,5 +1,7 @@
 package pt.ubi.voluntariate.data;
 
+import android.util.Log;
+
 import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
@@ -47,6 +49,7 @@ public final class Erros {
                 return "Sem ligação à Internet. Tenta outra vez.";
             }
         }
-        return e.getMessage() != null ? e.getMessage() : "Ocorreu um erro.";
+        Log.w("Erros", "Erro não traduzido", e);
+        return "Ocorreu um erro. Tenta outra vez.";
     }
 }

@@ -16,7 +16,7 @@ import pt.ubi.voluntariate.model.Need;
 import pt.ubi.voluntariate.model.Signup;
 import pt.ubi.voluntariate.util.Event;
 
-/** Inscritos de uma necessidade (ao vivo) + confirmar presenças + fechar/cancelar. */
+/** Inscritos de uma necessidade (ao vivo) + QR de check-in + fechar/cancelar. */
 public class SignupsViewModel extends ViewModel {
 
     private final NeedRepository repo = new NeedRepository();
@@ -24,6 +24,7 @@ public class SignupsViewModel extends ViewModel {
     private final MutableLiveData<Need> need = new MutableLiveData<>();
     private final MutableLiveData<List<Signup>> signups = new MutableLiveData<>();
     private final MutableLiveData<Event<String>> mensagem = new MutableLiveData<>();
+    private final MutableLiveData<Event<String>> qr = new MutableLiveData<>();
     private final List<ListenerRegistration> escutas = new ArrayList<>();
     private String needId;
 
@@ -56,12 +57,23 @@ public class SignupsViewModel extends ViewModel {
         }));
     }
 
-    public void confirmar(Signup s, boolean veio) {
-        Need n = need.getValue();
-        if (n == null) return;
-        repo.confirmPresence(n, s, veio, callback(veio
-                ? s.nome + ": presença confirmada."
-                : s.nome + " marcado como falta."));
+    public void pedirQr() {
+        if (needId == null) return;
+        repo.getCheckinQr(needId, new Callback<String>() {
+            @Override
+            public void onSuccess(String conteudo) {
+                qr.setValue(new Event<>(conteudo));
+            }
+
+            @Override
+            public void onError(String m) {
+                mensagem.setValue(new Event<>(m));
+            }
+        });
+    }
+
+    public LiveData<Event<String>> getQr() {
+        return qr;
     }
 
     public void alternarInscricoes() {

@@ -14,6 +14,7 @@ import pt.ubi.voluntariate.data.Callback;
 import pt.ubi.voluntariate.data.DataListener;
 import pt.ubi.voluntariate.data.NeedRepository;
 import pt.ubi.voluntariate.model.Need;
+import pt.ubi.voluntariate.model.Signup;
 import pt.ubi.voluntariate.model.User;
 import pt.ubi.voluntariate.util.Event;
 
@@ -26,6 +27,7 @@ public class NeedDetailViewModel extends ViewModel {
 
     private final MutableLiveData<Need> need = new MutableLiveData<>();
     private final MutableLiveData<User> user = new MutableLiveData<>();
+    private final MutableLiveData<Signup> minhaInscricao = new MutableLiveData<>();
     private final MutableLiveData<Boolean> offline = new MutableLiveData<>(false);
     private final MutableLiveData<Boolean> aProcessar = new MutableLiveData<>(false);
     private final MutableLiveData<Event<String>> mensagem = new MutableLiveData<>();
@@ -61,6 +63,17 @@ public class NeedDetailViewModel extends ViewModel {
             public void onError(String m) {
             }
         }));
+
+        escutas.add(needRepo.listenSignup(needId, uid, new DataListener<Signup>() {
+            @Override
+            public void onData(Signup s, boolean daCache) {
+                minhaInscricao.setValue(s);
+            }
+
+            @Override
+            public void onError(String m) {
+            }
+        }));
     }
 
     public void inscrever() {
@@ -68,6 +81,13 @@ public class NeedDetailViewModel extends ViewModel {
         if (u == null) return;
         aProcessar.setValue(true);
         needRepo.signUp(needId, u, resultado("Estás inscrito! Até lá."));
+    }
+
+    public void checkIn(String conteudoQr) {
+        Need n = need.getValue();
+        if (uid == null || n == null) return;
+        aProcessar.setValue(true);
+        needRepo.checkIn(n, uid, conteudoQr, resultado("Presença marcada! As horas já contam no teu perfil."));
     }
 
     public void cancelarInscricao() {
@@ -99,6 +119,10 @@ public class NeedDetailViewModel extends ViewModel {
 
     public LiveData<Need> getNeed() {
         return need;
+    }
+
+    public LiveData<Signup> getMinhaInscricao() {
+        return minhaInscricao;
     }
 
     public LiveData<User> getUser() {

@@ -47,9 +47,9 @@ public class NotificationsActivity extends AppCompatActivity {
 
     private void abrir(AppNotification n) {
         vm.marcarComoLida(n);
-        if (n.needId == null) return;
         User u = vm.getUser().getValue();
-        if (u != null && u.isInstituicao()) {
+        if (n.needId == null || u == null) return;
+        if (u.isInstituicao()) {
             startActivity(SignupsActivity.intent(this, n.needId));
         } else {
             startActivity(NeedDetailActivity.intent(this, n.needId));

@@ -16,10 +16,6 @@ public class AuthRepository {
     private final FirebaseAuth auth = FirebaseAuth.getInstance();
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
-    public FirebaseUser getCurrentUser() {
-        return auth.getCurrentUser();
-    }
-
     public String getUid() {
         FirebaseUser u = auth.getCurrentUser();
         return u == null ? null : u.getUid();
@@ -72,7 +68,7 @@ public class AuthRepository {
                 .addOnFailureListener(e -> cb.onError(Erros.traduzir(e)));
     }
 
-    /** Perfil em tempo real (as horas sobem quando a instituição confirma a presença). */
+    /** Perfil em tempo real (as horas sobem quando o voluntário lê o QR de check-in). */
     public ListenerRegistration listenUser(String uid, DataListener<User> l) {
         return userRef(uid).addSnapshotListener((doc, e) -> {
             if (e != null) {

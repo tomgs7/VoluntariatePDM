@@ -12,6 +12,7 @@ import com.google.android.material.snackbar.Snackbar;
 
 import pt.ubi.voluntariate.databinding.ActivityLoginBinding;
 import pt.ubi.voluntariate.util.Navegacao;
+import pt.ubi.voluntariate.util.Formatos;
 import pt.ubi.voluntariate.util.Janela;
 
 public class LoginActivity extends AppCompatActivity {
@@ -46,8 +47,8 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void entrar() {
-        String email = texto(b.etEmail.getText());
-        String pass = texto(b.etPassword.getText());
+        String email = Formatos.texto(b.etEmail.getText());
+        String pass = Formatos.texto(b.etPassword.getText());
 
         b.tilEmail.setError(null);
         b.tilPassword.setError(null);
@@ -61,9 +62,5 @@ public class LoginActivity extends AppCompatActivity {
             ok = false;
         }
         if (ok) vm.login(email, pass);
-    }
-
-    static String texto(CharSequence cs) {
-        return cs == null ? "" : cs.toString().trim();
     }
 }

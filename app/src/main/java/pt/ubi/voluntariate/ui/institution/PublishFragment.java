@@ -25,6 +25,7 @@ import java.util.TimeZone;
 import pt.ubi.voluntariate.databinding.FragmentPublishBinding;
 import pt.ubi.voluntariate.model.Categorias;
 import pt.ubi.voluntariate.model.Need;
+import pt.ubi.voluntariate.util.Chips;
 import pt.ubi.voluntariate.util.Formatos;
 
 /** Nova necessidade: o que é preciso, quando, onde, quantas pessoas e categoria. */
@@ -51,14 +52,7 @@ public class PublishFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         vm = new ViewModelProvider(requireActivity()).get(InstitutionViewModel.class);
 
-        for (int i = 0; i < Categorias.TODAS.size(); i++) {
-            Chip c = new Chip(requireContext());
-            c.setText(Categorias.TODAS.get(i));
-            c.setCheckable(true);
-            c.setId(View.generateViewId());
-            b.chipsCategoria.addView(c);
-            if (i == 0) c.setChecked(true);
-        }
+        Chips.criar(b.chipsCategoria, Categorias.TODAS, Categorias.TODAS.subList(0, 1));
 
         b.btnData.setOnClickListener(v -> escolherData());
         b.btnHoraInicio.setOnClickListener(v -> escolherHora(true));
@@ -189,9 +183,9 @@ public class PublishFragment extends Fragment {
     }
 
     private void publicar() {
-        String titulo = texto(b.etTitulo.getText());
-        String descricao = texto(b.etDescricao.getText());
-        String local = texto(b.etLocal.getText());
+        String titulo = Formatos.texto(b.etTitulo.getText());
+        String descricao = Formatos.texto(b.etDescricao.getText());
+        String local = Formatos.texto(b.etLocal.getText());
 
         b.tilTitulo.setError(null);
         b.tilLocal.setError(null);
@@ -210,10 +204,11 @@ public class PublishFragment extends Fragment {
         }
         Calendar ini = montar(hIni, mIni);
         Calendar fim = montar(hFim, mFim);
-        if (!fim.after(ini)) {
-            erro("A hora de fim tem de ser depois da hora de início.");
+        if (fim.equals(ini)) {
+            erro("A hora de fim tem de ser diferente da de início.");
             return;
         }
+        if (!fim.after(ini)) fim.add(Calendar.DAY_OF_MONTH, 1); // ex.: 22h–2h acaba no dia seguinte
         if (ini.getTimeInMillis() < System.currentTimeMillis()) {
             erro("Essa hora já passou.");
             return;
@@ -235,10 +230,6 @@ public class PublishFragment extends Fragment {
 
     private void erro(String m) {
         Snackbar.make(b.getRoot(), m, Snackbar.LENGTH_LONG).show();
-    }
-
-    private static String texto(CharSequence cs) {
-        return cs == null ? "" : cs.toString().trim();
     }
 
     @Override
