@@ -37,7 +37,7 @@ const need = (dono, inicio, fim, extra = {}) => ({ titulo: 'Caixas', descricao: 
   estado: 'aberta', criadaEm: Timestamp.now(), ...extra });
 await no('voluntário publica necessidade', setDoc(doc(ana, 'needs/x'), need('ana', agora - H, agora + H)));
 await no('instituição publica em nome de outra', setDoc(doc(inst, 'needs/x'), need('inst2', agora - H, agora + H)));
-await ok('instituição publica n1 (a decorrer, 2 h)', setDoc(doc(inst, 'needs/n1'), need('inst', agora - H, agora + H)));
+await ok('instituição publica n1 (daqui a 1 h, 2 h)', setDoc(doc(inst, 'needs/n1'), need('inst', agora + H, agora + 3 * H)));
 await ok('instituição publica n2 (amanhã)', setDoc(doc(inst, 'needs/n2'), need('inst', agora + 24 * H, agora + 26 * H)));
 await no('outra instituição edita n1', updateDoc(doc(inst2, 'needs/n1'), { titulo: 'x' }));
 
@@ -63,6 +63,14 @@ await no('Rui tira a Ana da lista', updateDoc(doc(rui, 'needs/n1'), { inscritos:
 await ok('Rui inscreve-se em n2', inscrever(rui, 'rui', 'n2'));
 await ok('Rui cancela n2', cancelar(rui, 'rui', 'n2'));
 await ok('Rui volta a inscrever-se em n2', inscrever(rui, 'rui', 'n2'));
+await ok('instituição publica n3 (a decorrer) e n4 (fechada)', (async () => {
+  await setDoc(doc(inst, 'needs/n3'), need('inst', agora - H, agora + H));
+  await setDoc(doc(inst, 'needs/n4'), need('inst', agora + 24 * H, agora + 26 * H, { estado: 'fechada' }));
+})());
+await no('inscrever-se numa ação que já começou', inscrever(ana, 'ana', 'n3'));
+await no('inscrever-se com as inscrições fechadas', inscrever(ana, 'ana', 'n4'));
+await ok('n1 começa (a instituição acerta a hora)', updateDoc(doc(inst, 'needs/n1'),
+  { inicio: Timestamp.fromMillis(agora - H), fim: Timestamp.fromMillis(agora + H) }));
 
 // ---------- leitura das inscrições e do código do QR ----------
 await no('Rui lê a inscrição da Ana', getDoc(doc(rui, 'needs/n1/signups/ana')));

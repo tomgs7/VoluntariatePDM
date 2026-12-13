@@ -2,6 +2,7 @@ package pt.ubi.voluntariate.model;
 
 import com.google.firebase.firestore.DocumentId;
 import com.google.firebase.firestore.Exclude;
+import com.google.firebase.firestore.IgnoreExtraProperties;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.List;
  * Serve tanto para voluntários como para instituições (campo "tipo").
  * Os campos morada/descricao/verificada só são usados quando tipo = instituicao.
  */
+@IgnoreExtraProperties // ex.: ultimaConfirmacao, que só as regras usam
 public class User {
 
     public static final String TIPO_VOLUNTARIO = "voluntario";

@@ -69,6 +69,14 @@
                     android:inputType="textPostalAddress" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnGps"
+                style="@style/Widget.Voluntariate.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Usar a minha localização atual"
+                app:icon="@drawable/ic_place" />
+
             <TextView
                 style="@style/Texto.Seccao"
                 android:layout_width="wrap_content"

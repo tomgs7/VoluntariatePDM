@@ -6,6 +6,13 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.google.firebase.Timestamp;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.qrcode.QRCodeReader;
+import com.google.zxing.qrcode.QRCodeWriter;
 
 import org.junit.Test;
 
@@ -15,6 +22,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
+import pt.ubi.voluntariate.data.NeedRepository;
 import pt.ubi.voluntariate.model.Need;
 import pt.ubi.voluntariate.ui.institution.InstitutionViewModel;
 import pt.ubi.voluntariate.ui.volunteer.HomeViewModel;
@@ -154,5 +162,58 @@ public class LogicaTest {
         assertEquals("A decorrer", Formatos.faltaTempo(new Timestamp(new Date(System.currentTimeMillis() - HORA))));
         assertEquals("Faltam 3 h", Formatos.faltaTempo(new Timestamp(new Date(System.currentTimeMillis() + 3 * HORA + 60_000))));
         assertEquals("Falta 1 dia", Formatos.faltaTempo(new Timestamp(new Date(System.currentTimeMillis() + 25 * HORA))));
+    }
+
+    // ---------- Código de check-in ----------
+
+    @Test
+    public void codigoDeCheckin() {
+        String c = NeedRepository.novoCodigo();
+        assertTrue(c.matches("[A-HJ-NP-Z2-9]{6}"));
+
+        String qr = NeedRepository.conteudoQr("n1", "K7Q9PX");
+        assertEquals("K7Q9PX", NeedRepository.codigoDoQr("n1", qr));
+        assertNull(NeedRepository.codigoDoQr("n2", qr));        // QR de outra ação
+        assertNull(NeedRepository.codigoDoQr("n1", "https://x"));
+        assertNull(NeedRepository.codigoDoQr("n1", null));
+    }
+
+    /** O QR que a instituição mostra, lido por um leitor, devolve o código certo. */
+    @Test
+    public void qrGeradoELidoDevolveOCodigo() throws Exception {
+        String codigo = NeedRepository.novoCodigo();
+        String conteudo = NeedRepository.conteudoQr("abc123", codigo);
+
+        // Mesmo gerador que o BarcodeEncoder da app usa por dentro; depois lê-se a imagem
+        BitMatrix m = new QRCodeWriter().encode(conteudo, BarcodeFormat.QR_CODE, 300, 300);
+        int[] pixels = new int[m.getWidth() * m.getHeight()];
+        for (int y = 0; y < m.getHeight(); y++) {
+            for (int x = 0; x < m.getWidth(); x++) {
+                pixels[y * m.getWidth() + x] = m.get(x, y) ? 0xFF000000 : 0xFFFFFFFF;
+            }
+        }
+        String lido = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(
+                new RGBLuminanceSource(m.getWidth(), m.getHeight(), pixels)))).getText();
+
+        assertEquals(conteudo, lido);
+        assertEquals(codigo, NeedRepository.codigoDoQr("abc123", lido));
+    }
+
+    // ---------- Mapa ----------
+
+    @Test
+    public void destinoDoMapa() {
+        Need n = new Need();
+        assertEquals("", n.destinoMapa());
+        n.local = "Canil Municipal da Covilhã";
+        assertEquals("Canil Municipal da Covilhã, Portugal", n.destinoMapa());
+        n.latitude = 40.2833;
+        n.longitude = -7.5;
+        assertEquals("40.283300,-7.500000", n.destinoMapa()); // ponto decimal, mesmo em pt-PT
+
+        Need remoto = new Need();
+        remoto.local = "Online";
+        remoto.categoria = "Remoto";
+        assertEquals("", remoto.destinoMapa());
     }
 }

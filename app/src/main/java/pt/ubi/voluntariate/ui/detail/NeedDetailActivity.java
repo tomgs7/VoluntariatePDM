@@ -1,7 +1,9 @@
 package pt.ubi.voluntariate.ui.detail;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 
@@ -12,6 +14,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.firebase.Timestamp;
 import com.journeyapps.barcodescanner.ScanContract;
 import com.journeyapps.barcodescanner.ScanOptions;
 
@@ -33,6 +36,8 @@ public class NeedDetailActivity extends AppCompatActivity {
 
     private ActivityNeedDetailBinding b;
     private NeedDetailViewModel vm;
+    /** Volta a desenhar o ecrã quando a ação começa ou acaba (ex.: "Cancelar" passa a "Fazer check-in"). */
+    private final Runnable aoMudarDeFase = this::mostrar;
 
     public static Intent intent(Context c, String needId) {
         return new Intent(c, NeedDetailActivity.class).putExtra(EXTRA_ID, needId);
@@ -65,6 +70,7 @@ public class NeedDetailActivity extends AppCompatActivity {
     private void mostrar() {
         Need n = vm.getNeed().getValue();
         if (n == null) return;
+        agendarProximaFase(n);
         User u = vm.getUser().getValue();
         boolean offline = Boolean.TRUE.equals(vm.getOffline().getValue());
         boolean aProcessar = Boolean.TRUE.equals(vm.getAProcessar().getValue());
@@ -79,6 +85,8 @@ public class NeedDetailActivity extends AppCompatActivity {
         b.tvInstituicao.setText(n.instituicaoNome);
         b.tvInstAvatar.setText(Formatos.iniciais(n.instituicaoNome));
         b.tvLocal.setText(n.local);
+        b.btnMapa.setVisibility(n.destinoMapa().isEmpty() ? View.GONE : View.VISIBLE);
+        b.btnMapa.setOnClickListener(v -> abrirMapa(n));
         b.tvDescricao.setText(n.descricao);
 
         int ocupadas = n.inscritos;
@@ -121,7 +129,7 @@ public class NeedDetailActivity extends AppCompatActivity {
             b.btnAcao.setEnabled(false);
             nota(Formatos.horas(minha.horas) + " já contam no teu perfil. Obrigado!");
         } else if (inscrito && n.jaComecou()) {
-            b.btnAcao.setText(aProcessar ? "A fazer check-in…" : "Fazer check-in (ler QR)");
+            b.btnAcao.setText(aProcessar ? "A fazer check-in…" : "Fazer check-in");
             b.btnAcao.setEnabled(!aProcessar && !offline);
             b.btnAcao.setOnClickListener(v -> lerQr.launch(new ScanOptions()
                     .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
@@ -146,13 +154,38 @@ public class NeedDetailActivity extends AppCompatActivity {
             b.btnAcao.setOnClickListener(v -> vm.inscrever());
         }
 
-        if (offline) nota("Para te inscreveres precisas de rede. As vagas podem já ter mudado.");
+        if (offline) nota("Sem rede: inscrever, cancelar e fazer check-in precisam de ligação.");
+    }
+
+    private void agendarProximaFase(Need n) {
+        b.getRoot().removeCallbacks(aoMudarDeFase);
+        Timestamp fase = !n.jaComecou() ? n.inicio : !n.jaTerminou() ? n.fim : null;
+        if (fase != null) {
+            long espera = fase.toDate().getTime() - System.currentTimeMillis() + 1000;
+            b.getRoot().postDelayed(aoMudarDeFase, Math.max(1000, espera));
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        b.getRoot().removeCallbacks(aoMudarDeFase);
     }
 
     // Abre a câmara (a biblioteca pede a permissão) e devolve o texto do QR; null se o utilizador voltou atrás
     private final ActivityResultLauncher<ScanOptions> lerQr = registerForActivityResult(new ScanContract(), r -> {
-        if (r.getContents() != null) vm.checkIn(r.getContents());
+        if (r.getContents() != null) vm.checkInQr(r.getContents());
     });
+
+    /** Abre o sítio na app Google Maps (ou no browser) por Intent implícito, como no Patas de Rua. */
+    private void abrirMapa(Need n) {
+        Uri uri = Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(n.destinoMapa()));
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (ActivityNotFoundException e) {
+            Snackbar.make(b.getRoot(), "Não há nenhuma app para abrir mapas.", Snackbar.LENGTH_LONG).show();
+        }
+    }
 
     private void confirmarCancelamento() {
         new MaterialAlertDialogBuilder(this)

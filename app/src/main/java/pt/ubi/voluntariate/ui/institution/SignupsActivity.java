@@ -22,6 +22,7 @@ import com.journeyapps.barcodescanner.BarcodeEncoder;
 import java.util.List;
 
 import pt.ubi.voluntariate.R;
+import pt.ubi.voluntariate.data.NeedRepository;
 import pt.ubi.voluntariate.databinding.ActivitySignupsBinding;
 import pt.ubi.voluntariate.model.Need;
 import pt.ubi.voluntariate.model.Signup;
@@ -64,8 +65,8 @@ public class SignupsActivity extends AppCompatActivity {
         b.btnCancelarNecessidade.setOnClickListener(v -> pedirMotivoECancelar());
         b.btnQr.setOnClickListener(v -> vm.pedirQr());
         vm.getQr().observe(this, ev -> {
-            String conteudo = ev.getSeNaoTratado();
-            if (conteudo != null) mostrarQr(conteudo);
+            String codigo = ev.getSeNaoTratado();
+            if (codigo != null) mostrarQr(codigo);
         });
 
         vm.getNeed().observe(this, this::mostrarNeed);
@@ -127,8 +128,9 @@ public class SignupsActivity extends AppCompatActivity {
         b.tvVazio.setVisibility(lista.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
-    /** QR que a instituição mostra no local; os voluntários leem-no para fazer check-in. */
-    private void mostrarQr(String conteudo) {
+    /** QR que a instituição mostra no local para o check-in. */
+    private void mostrarQr(String codigo) {
+        String conteudo = NeedRepository.conteudoQr(getIntent().getStringExtra(EXTRA_ID), codigo);
         ImageView img = new ImageView(this);
         int lado = (int) (260 * getResources().getDisplayMetrics().density);
         try {
@@ -140,7 +142,7 @@ public class SignupsActivity extends AppCompatActivity {
         img.setContentDescription("Código QR de check-in");
         new MaterialAlertDialogBuilder(this)
                 .setTitle("QR de check-in")
-                .setMessage("Os voluntários inscritos leem este código quando chegam.")
+                .setMessage("Os voluntários inscritos leem o QR quando chegam.")
                 .setView(img)
                 .setPositiveButton("Fechar", null)
                 .show();

@@ -101,8 +101,11 @@ service cloud.firestore {
       match /signups/{uid} {
         // Só o próprio e a instituição dona (a inscrição guarda o código do QR depois do check-in)
         allow read: if souEu(uid) || (autenticado() && donoDaNecessidade(needId));
-        // Só se cria com presença pendente, sem horas, e ocupando a vaga na mesma transação.
+        // Só se cria com presença pendente, sem horas, com as inscrições abertas e antes do início,
+        // ocupando a vaga na mesma transação.
         allow create: if souEu(uid)
+                      && get(/databases/$(database)/documents/needs/$(needId)).data.estado == 'aberta'
+                      && request.time < get(/databases/$(database)/documents/needs/$(needId)).data.inicio
                       && request.resource.data.presenca == 'pendente'
                       && request.resource.data.horas == 0
                       && request.resource.data.get('checkinEm', null) == null

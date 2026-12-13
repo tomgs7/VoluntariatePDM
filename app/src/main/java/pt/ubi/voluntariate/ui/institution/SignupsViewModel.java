@@ -59,10 +59,10 @@ public class SignupsViewModel extends ViewModel {
 
     public void pedirQr() {
         if (needId == null) return;
-        repo.getCheckinQr(needId, new Callback<String>() {
+        repo.getCodigoCheckin(needId, new Callback<String>() {
             @Override
-            public void onSuccess(String conteudo) {
-                qr.setValue(new Event<>(conteudo));
+            public void onSuccess(String codigo) {
+                qr.setValue(new Event<>(codigo));
             }
 
             @Override

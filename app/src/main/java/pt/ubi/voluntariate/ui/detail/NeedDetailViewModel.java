@@ -83,11 +83,17 @@ public class NeedDetailViewModel extends ViewModel {
         needRepo.signUp(needId, u, resultado("Estás inscrito! Até lá."));
     }
 
-    public void checkIn(String conteudoQr) {
+    public void checkInQr(String conteudoQr) {
+        String codigo = NeedRepository.codigoDoQr(needId, conteudoQr);
+        if (codigo == null) mensagem.setValue(new Event<>("Este QR não é o desta ação."));
+        else checkIn(codigo);
+    }
+
+    private void checkIn(String codigo) {
         Need n = need.getValue();
         if (uid == null || n == null) return;
         aProcessar.setValue(true);
-        needRepo.checkIn(n, uid, conteudoQr, resultado("Presença marcada! As horas já contam no teu perfil."));
+        needRepo.checkIn(n, uid, codigo, resultado("Presença marcada! As horas já contam no teu perfil."));
     }
 
     public void cancelarInscricao() {

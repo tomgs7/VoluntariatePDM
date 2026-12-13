@@ -6,6 +6,7 @@ import com.google.firebase.firestore.Exclude;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -24,6 +25,8 @@ public class Need {
     public String descricao;
     public String categoria;
     public String local;
+    /** Coordenadas GPS do local (opcionais: sem elas o Maps procura pelo local escrito). */
+    public Double latitude, longitude;
 
     public String instituicaoId;
     public String instituicaoNome;
@@ -73,6 +76,16 @@ public class Need {
     @Exclude
     public boolean jaComecou() {
         return inicio != null && inicio.toDate().getTime() <= System.currentTimeMillis();
+    }
+
+    /** O que se procura no Google Maps: as coordenadas, se existirem, senão o local escrito. */
+    @Exclude
+    public String destinoMapa() {
+        if (latitude != null && longitude != null) {
+            return String.format(Locale.US, "%.6f,%.6f", latitude, longitude);
+        }
+        if (local == null || local.trim().isEmpty() || "Remoto".equals(categoria)) return ""; // à distância: sem mapa
+        return local + ", Portugal"; // sem o país o Maps pode ir para outro sítio
     }
 
     /** Porque é que este voluntário não se pode inscrever, ou null se pode. */

@@ -15,7 +15,7 @@ import com.google.firebase.firestore.Transaction;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
+import java.security.SecureRandom;
 
 import pt.ubi.voluntariate.model.Need;
 import pt.ubi.voluntariate.model.Signup;
@@ -156,40 +156,55 @@ public class NeedRepository {
 
     /** Prefixo do conteúdo do QR: "voluntariate:<needId>:<código>". */
     private static final String QR_PREFIXO = "voluntariate:";
+    /** Caracteres do código secreto que vai dentro do QR. */
+    private static final String LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     /**
-     * Conteúdo do QR de check-in desta necessidade. O código fica em needs/{id}/privado/qr,
-     * que só a instituição dona consegue ler; é criado na primeira vez que se pede o QR.
+     * Código secreto de check-in desta necessidade (vai dentro do QR). Fica em
+     * needs/{id}/privado/qr, que só a instituição dona lê; é criado na 1.ª vez que se pede.
      */
-    public void getCheckinQr(String needId, Callback<String> cb) {
+    public void getCodigoCheckin(String needId, Callback<String> cb) {
         DocumentReference ref = needs().document(needId).collection("privado").document("qr");
         ref.get()
                 .addOnSuccessListener(doc -> {
                     String token = doc.getString("token");
                     if (token != null) {
-                        cb.onSuccess(QR_PREFIXO + needId + ":" + token);
+                        cb.onSuccess(token);
                         return;
                     }
-                    String novo = UUID.randomUUID().toString();
+                    String novo = novoCodigo();
                     ref.set(Collections.singletonMap("token", novo))
-                            .addOnSuccessListener(v -> cb.onSuccess(QR_PREFIXO + needId + ":" + novo))
+                            .addOnSuccessListener(v -> cb.onSuccess(novo))
                             .addOnFailureListener(e -> cb.onError(Erros.traduzir(e)));
                 })
                 .addOnFailureListener(e -> cb.onError(Erros.traduzir(e)));
     }
 
+    /** 6 caracteres aleatórios, ex.: "K7Q9PX". */
+    public static String novoCodigo() {
+        SecureRandom r = new SecureRandom();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 6; i++) sb.append(LETRAS.charAt(r.nextInt(LETRAS.length())));
+        return sb.toString();
+    }
+
+    public static String conteudoQr(String needId, String codigo) {
+        return QR_PREFIXO + needId + ":" + codigo;
+    }
+
+    /** O código que vem dentro do QR, ou null se o QR não for desta necessidade. */
+    public static String codigoDoQr(String needId, String conteudoQr) {
+        String p = QR_PREFIXO + needId + ":";
+        return conteudoQr != null && conteudoQr.startsWith(p) ? conteudoQr.substring(p.length()) : null;
+    }
+
     /**
-     * Check-in: o voluntário lê o QR que a instituição mostra no local e a presença fica
-     * marcada. Numa TRANSAÇÃO, a inscrição passa a 'confirmada' e as horas da ação são somadas
+     * Check-in: o voluntário lê o QR que a instituição mostra no local e
+     * a presença fica marcada. Numa TRANSAÇÃO, a inscrição passa a 'confirmada' e as horas da ação são somadas
      * ao perfil; só escreve se a presença ainda estiver pendente, para não contar duas vezes.
      * As regras confirmam o código do QR, que a ação está a decorrer e as horas.
      */
-    public void checkIn(Need need, String uid, String conteudoQr, Callback<Void> cb) {
-        String esperado = QR_PREFIXO + need.id + ":";
-        if (conteudoQr == null || !conteudoQr.startsWith(esperado)) {
-            cb.onError("Este QR não é o desta ação.");
-            return;
-        }
+    public void checkIn(Need need, String uid, String codigo, Callback<Void> cb) {
         double horas = need.duracaoHoras();
         DocumentReference signupRef = signups(need.id).document(uid);
         DocumentReference userRef = db.collection("users").document(uid);
@@ -204,7 +219,7 @@ public class NeedRepository {
                             "presenca", Signup.PRESENCA_CONFIRMADA,
                             "horas", horas,
                             "checkinEm", FieldValue.serverTimestamp(),
-                            "qrToken", conteudoQr.substring(esperado.length()));
+                            "qrToken", codigo);
                     tx.update(userRef,
                             "horasConfirmadas", FieldValue.increment(horas),
                             "participacoes", FieldValue.increment(1),
@@ -217,7 +232,7 @@ public class NeedRepository {
                     boolean recusado = e instanceof FirebaseFirestoreException
                             && ((FirebaseFirestoreException) e).getCode()
                             == FirebaseFirestoreException.Code.PERMISSION_DENIED;
-                    cb.onError(recusado ? "QR inválido, ou a ação não está a decorrer." : Erros.traduzir(e));
+                    cb.onError(recusado ? "Código errado, ou a ação não está a decorrer." : Erros.traduzir(e));
                 });
     }
 

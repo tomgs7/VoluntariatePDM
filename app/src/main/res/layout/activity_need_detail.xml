@@ -159,6 +159,14 @@
                 android:drawablePadding="6dp"
                 android:gravity="center_vertical" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMapa"
+                style="@style/Widget.Voluntariate.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Abrir no Google Maps"
+                app:icon="@drawable/ic_place" />
+
             <TextView
                 style="@style/Texto.Seccao"
                 android:layout_width="wrap_content"

@@ -79,8 +79,9 @@ Usem **dois emuladores** (ou emulador + telemóvel) para ver o tempo real:
    - O sino do voluntário mostra o aviso da nova necessidade.
    - Ao inscrever-se, o contador "2 de 3" muda logo no ecrã da instituição.
 3. Para testar **presenças**: publicar uma ação que comece daqui a 2 min, inscrever o
-   voluntário, esperar que comece, abrir "Mostrar QR de check-in" na instituição e ler o QR no
-   telemóvel do voluntário — a presença fica marcada e as horas aparecem logo no perfil.
+   voluntário, esperar que comece, abrir "Mostrar QR de check-in" na instituição e, no
+   voluntário, "Fazer check-in" → ler o QR com a câmara (no emulador: Device Manager → editar o
+   dispositivo → Back camera = Webcam0, e apontar a webcam do PC para o QR) — a presença fica marcada e as horas aparecem logo no perfil.
 4. Para testar **sem ligação**: ligar o modo de avião no voluntário — aparece a faixa
    "Sem ligação" e o botão de inscrição fica desativado.
 
@@ -114,7 +115,7 @@ pt.ubi.voluntariate
 | Coleção | Campos principais |
 |---|---|
 | `users/{uid}` | nome, email, tipo (`voluntario`/`instituicao`), causas[], horasConfirmadas, participacoes, morada, descricao, verificada |
-| `needs/{id}` | titulo, descricao, categoria, local, instituicaoId, instituicaoNome, inicio, fim, vagas, inscritos, inscritosUids[], urgente, estado (`aberta`/`fechada`/`cancelada`) |
+| `needs/{id}` | titulo, descricao, categoria, local, latitude/longitude (opcionais), instituicaoId, instituicaoNome, inicio, fim, vagas, inscritos, inscritosUids[], urgente, estado (`aberta`/`fechada`/`cancelada`) |
 | `needs/{id}/signups/{uid}` | nome, inscritoEm, presenca (`pendente`/`confirmada`), horas, checkinEm, qrToken |
 | `needs/{id}/privado/qr` | token (código secreto do QR; só a instituição dona o lê) |
 | `notifications/{id}` | paraUid, titulo, texto, needId, criadaEm, lida |
@@ -145,6 +146,11 @@ pt.ubi.voluntariate
   marcada, e as regras só deixam apagar a inscrição enquanto `presenca == 'pendente'`.
 - **Registo atómico:** se o perfil `users/{uid}` não puder ser gravado, a conta acabada de criar
   no Firebase Auth é apagada. Assim não ficam contas sem perfil.
+- **Mapa por Intent, sem a biblioteca do Google Maps** (como no Patas de Rua): no Publicar, o
+  botão "Usar a minha localização atual" guarda as coordenadas GPS com o `LocationManager` do
+  Android (pede a permissão de localização). No detalhe, "Abrir no Google Maps" abre um
+  `https://www.google.com/maps/search/?api=1&query=` com as coordenadas, ou com o local escrito
+  mais ", Portugal". Assim não é preciso chave de API.
 - **Eventos únicos** (`util/Event`): mensagens de Snackbar não se repetem ao rodar o ecrã.
 
 ## 5. Estado face ao protótipo
@@ -159,10 +165,11 @@ pt.ubi.voluntariate
 | Painel, nova necessidade, inscritos ao vivo, fechar/reabrir, cancelar com mensagem | Concluída |
 | Confirmar presenças (horas contam para o perfil) | Concluída |
 | Notificações dentro da app (sino) | Concluída |
+| Localização: GPS ao publicar, "Abrir no Google Maps" no detalhe | Concluída |
 | Lista de espera | Por fazer |
 | Mensagens da ação (chat) / editar e repetir necessidade | Por fazer |
 | Certificado de horas em PDF (`android.graphics.pdf.PdfDocument`) | Por fazer |
-| Presenças por QR (a instituição mostra o QR, o voluntário lê-o e a presença fica marcada) | Concluída |
+| Presenças por QR (a instituição mostra o QR; o voluntário lê-o e a presença fica marcada) | Concluída |
 | Horário preferido (manhã/tarde/noite), distância, "Como correu?" | Não implementado (fora do âmbito) |
 | Push com a app fechada (FCM), verificação de NIF | Não implementado (exige Cloud Functions) |
 
@@ -179,6 +186,9 @@ pt.ubi.voluntariate
 | No build de release, o R8 podia mudar os nomes dos campos dos modelos que o Firestore lê | Regra `-keep` para `pt.ubi.voluntariate.model.**` em `keepRules/rules.keep` | Corrigido |
 | Falso positivo do lint no `local.properties` (`\u00E1`) | `app/lint.xml` ignora só esse caso | Corrigido |
 | O formulário Publicar perde a data e as horas ao rodar o ecrã | Escolhas guardadas no `onSaveInstanceState` e seletores religados | Corrigido |
+| As regras deixavam um cliente modificado inscrever-se numa ação fechada ou já começada | `signups` `create` exige `estado == 'aberta'` e `request.time < inicio` (com teste) | Corrigido |
+| O detalhe não mudava de "Cancelar inscrição" para "Fazer check-in" quando a ação começava com o ecrã aberto | O ecrã volta a desenhar-se sozinho no início e no fim da ação | Corrigido |
+| Ações "Remoto" mostravam "Abrir no Google Maps" para o local "Online" | Sem botão de mapa nas ações remotas sem coordenadas | Corrigido |
 
 ### Limitações conhecidas
 

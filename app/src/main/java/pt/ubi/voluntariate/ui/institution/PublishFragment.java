@@ -1,12 +1,21 @@
 package pt.ubi.voluntariate.ui.institution;
 
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.content.pm.PackageManager;
+import android.location.LocationManager;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.location.LocationManagerCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -38,6 +47,7 @@ public class PublishFragment extends Fragment {
     private int ano = -1, mes, dia;
     private int hIni = -1, mIni, hFim = -1, mFim;
     private int vagas = 3;
+    private Double latitude, longitude; // do botão de localização (opcional)
     private static final String ESTADO = "escolhas";
 
     @Nullable
@@ -60,6 +70,7 @@ public class PublishFragment extends Fragment {
         b.btnMenos.setOnClickListener(v -> mudarVagas(-1));
         b.btnMais.setOnClickListener(v -> mudarVagas(+1));
         b.btnPublicar.setOnClickListener(v -> publicar());
+        b.btnGps.setOnClickListener(v -> usarLocalizacao());
 
         // Depois de rodar o ecrã: repor o que já tinha sido escolhido e voltar a ligar
         // os seletores que estavam abertos (o Android recria-os, mas sem os listeners)
@@ -69,6 +80,10 @@ public class PublishFragment extends Fragment {
                 ano = e[0]; mes = e[1]; dia = e[2];
                 hIni = e[3]; mIni = e[4]; hFim = e[5]; mFim = e[6];
                 vagas = e[7];
+            }
+            if (savedInstanceState.containsKey("lat")) {
+                latitude = savedInstanceState.getDouble("lat");
+                longitude = savedInstanceState.getDouble("lon");
             }
             mostrarEscolhas();
         }
@@ -105,6 +120,10 @@ public class PublishFragment extends Fragment {
     public void onSaveInstanceState(@NonNull Bundle out) {
         super.onSaveInstanceState(out);
         out.putIntArray(ESTADO, new int[]{ano, mes, dia, hIni, mIni, hFim, mFim, vagas});
+        if (latitude != null) {
+            out.putDouble("lat", latitude);
+            out.putDouble("lon", longitude);
+        }
     }
 
     private void mostrarEscolhas() {
@@ -112,6 +131,56 @@ public class PublishFragment extends Fragment {
         if (hIni >= 0) b.btnHoraInicio.setText("Das " + hhmm(hIni, mIni));
         if (hFim >= 0) b.btnHoraFim.setText("Às " + hhmm(hFim, mFim));
         b.tvVagas.setText(String.valueOf(vagas));
+        if (latitude != null) {
+            b.btnGps.setText(String.format(Formatos.PT, "Localização: %.5f, %.5f (atualizar)", latitude, longitude));
+        }
+    }
+
+    // ----- Localização (como no Patas de Rua: GPS do telemóvel, sem a biblioteca do Maps) -----
+
+    private final ActivityResultLauncher<String[]> pedirPermissao = registerForActivityResult(
+            new ActivityResultContracts.RequestMultiplePermissions(), r -> {
+                if (temPermissao()) obterLocalizacao();
+                else erro("Sem autorização, não é possível usar a localização.");
+            });
+
+    private boolean temPermissao() {
+        return ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED
+                || ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void usarLocalizacao() {
+        if (temPermissao()) obterLocalizacao();
+        else pedirPermissao.launch(new String[]{
+                Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
+    }
+
+    @SuppressLint("MissingPermission") // só é chamado depois de temPermissao()
+    private void obterLocalizacao() {
+        LocationManager lm = requireContext().getSystemService(LocationManager.class);
+        String fonte = lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ? LocationManager.GPS_PROVIDER
+                : lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ? LocationManager.NETWORK_PROVIDER : null;
+        if (fonte == null) {
+            erro("Liga a localização nas definições do telemóvel.");
+            return;
+        }
+        b.btnGps.setText("A obter a localização…");
+        // Pede UMA posição e desliga logo o GPS (não gasta bateria)
+        LocationManagerCompat.getCurrentLocation(lm, fonte, (CancellationSignal) null,
+                ContextCompat.getMainExecutor(requireContext()), local -> {
+                    if (b == null) return;
+                    if (local == null) {
+                        b.btnGps.setText("Usar a minha localização atual");
+                        mostrarEscolhas(); // se já havia uma localização, continua a mostrá-la
+                        erro("Não foi possível obter a localização.");
+                        return;
+                    }
+                    latitude = local.getLatitude();
+                    longitude = local.getLongitude();
+                    mostrarEscolhas();
+                });
     }
 
     private static String hhmm(int h, int m) {
@@ -222,6 +291,8 @@ public class PublishFragment extends Fragment {
         n.fim = new Timestamp(fim.getTime());
         n.vagas = vagas;
         n.urgente = b.swUrgente.isChecked();
+        n.latitude = latitude;
+        n.longitude = longitude;
         Chip escolhido = b.chipsCategoria.findViewById(b.chipsCategoria.getCheckedChipId());
         n.categoria = escolhido != null ? escolhido.getText().toString() : Categorias.TODAS.get(0);
 
