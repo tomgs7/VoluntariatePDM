@@ -5,7 +5,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.appcompat.app.AppCompatActivity;
@@ -115,6 +119,7 @@ public class NeedDetailActivity extends AppCompatActivity {
 
         // Botão principal
         b.tvNotaBotao.setVisibility(View.GONE);
+        b.btnCodigo.setVisibility(View.GONE);
         boolean souInstituicao = u != null && u.isInstituicao();
 
         if (souInstituicao || n.isCancelada() || n.jaTerminou()) {
@@ -136,6 +141,10 @@ public class NeedDetailActivity extends AppCompatActivity {
                     .setPrompt("Aponta para o QR que a instituição te mostra")
                     .setBeepEnabled(false)));
             nota("Já no local, lê o QR que a instituição te mostra: é assim que a tua presença fica marcada.");
+            // Alternativa se a câmara não ler o QR: escrever o código que aparece por baixo dele
+            b.btnCodigo.setVisibility(View.VISIBLE);
+            b.btnCodigo.setEnabled(!aProcessar && !offline);
+            b.btnCodigo.setOnClickListener(v -> pedirCodigo());
         } else if (inscrito) {
             b.btnAcao.setText("Cancelar inscrição");
             b.btnAcao.setEnabled(!aProcessar && !offline);
@@ -185,6 +194,26 @@ public class NeedDetailActivity extends AppCompatActivity {
         } catch (ActivityNotFoundException e) {
             Snackbar.make(b.getRoot(), "Não há nenhuma app para abrir mapas.", Snackbar.LENGTH_LONG).show();
         }
+    }
+
+    /** Check-in sem câmara: o voluntário escreve o código de 6 caracteres que a instituição mostra. */
+    private void pedirCodigo() {
+        EditText et = new EditText(this);
+        et.setHint("Ex.: K7Q9PX");
+        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        et.setFilters(new InputFilter[]{new InputFilter.AllCaps(), new InputFilter.LengthFilter(6)});
+        FrameLayout box = new FrameLayout(this);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(et);
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Código de check-in")
+                .setMessage("Pede à instituição o código que aparece por baixo do QR.")
+                .setView(box)
+                .setNegativeButton("Voltar", null)
+                .setPositiveButton("Marcar presença", (d, w) -> vm.checkInCodigo(et.getText().toString()))
+                .show();
     }
 
     private void confirmarCancelamento() {

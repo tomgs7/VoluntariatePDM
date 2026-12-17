@@ -89,6 +89,13 @@ public class NeedDetailViewModel extends ViewModel {
         else checkIn(codigo);
     }
 
+    /** Check-in com o código escrito à mão (quando não dá para ler o QR). */
+    public void checkInCodigo(String texto) {
+        String codigo = texto == null ? "" : texto.trim().toUpperCase(java.util.Locale.ROOT);
+        if (codigo.length() != 6) mensagem.setValue(new Event<>("O código tem 6 caracteres."));
+        else checkIn(codigo);
+    }
+
     private void checkIn(String codigo) {
         Need n = need.getValue();
         if (uid == null || n == null) return;

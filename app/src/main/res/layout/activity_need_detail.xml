@@ -202,5 +202,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Inscrever-me" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCodigo"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Não dá para ler o QR? Introduzir código"
+            android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

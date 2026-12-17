@@ -142,7 +142,8 @@ public class SignupsActivity extends AppCompatActivity {
         img.setContentDescription("Código QR de check-in");
         new MaterialAlertDialogBuilder(this)
                 .setTitle("QR de check-in")
-                .setMessage("Os voluntários inscritos leem o QR quando chegam.")
+                .setMessage("Os voluntários inscritos leem o QR quando chegam.\n"
+                        + "Se não conseguirem, podem escrever o código: " + codigo)
                 .setView(img)
                 .setPositiveButton("Fechar", null)
                 .show();
